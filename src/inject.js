@@ -849,24 +849,48 @@
     return null;
   }
 
+  /*
+   * Where the description text lives.
+   *
+   * Showdown's October 2026 "client TL system" refactor stopped shipping
+   * descriptions on the dex entries themselves and compiled them into a
+   * separate text layer instead — `build-tools/build-indexes` omits them from
+   * the entry and the client now reads `Dex.text.get(entry).shortDesc`. Our
+   * `e.shortDesc || e.desc` therefore resolves to '' against any current
+   * client, and because ui.js returns early on an empty `short`, every
+   * predicted item / ability / move tooltip silently renders nothing. No
+   * error, no warning — the feature is just gone.
+   *
+   * Read the text layer first, keep the old fields as the fallback so older
+   * clients and replays still work.
+   */
+  function descOf(e) {
+    if (!e) return '';
+    try {
+      if (window.Dex && window.Dex.text && typeof window.Dex.text.get === 'function') {
+        var t = window.Dex.text.get(e) || {};
+        if (t.shortDesc || t.desc) return t.shortDesc || t.desc;
+      }
+    } catch (err) { /* fall through to the pre-refactor fields */ }
+    return e.shortDesc || e.desc || '';
+  }
+
   function describe(query) {
     var out = { items: {}, abilities: {}, moves: {} };
 
     (query.items || []).forEach(function (n) {
-      var e = lookup('items', n);
-      out.items[n] = e ? { short: e.shortDesc || e.desc || '' } : { short: '' };
+      out.items[n] = { short: descOf(lookup('items', n)) };
     });
 
     (query.abilities || []).forEach(function (n) {
-      var e = lookup('abilities', n);
-      out.abilities[n] = e ? { short: e.shortDesc || e.desc || '' } : { short: '' };
+      out.abilities[n] = { short: descOf(lookup('abilities', n)) };
     });
 
     (query.moves || []).forEach(function (n) {
       var e = lookup('moves', n);
       if (!e) { out.moves[n] = { short: '' }; return; }
       out.moves[n] = {
-        short: e.shortDesc || e.desc || '',
+        short: descOf(e),
         type: e.type || '',
         category: e.category || '',
         bp: e.basePower || 0,

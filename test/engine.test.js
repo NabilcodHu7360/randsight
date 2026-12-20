@@ -286,6 +286,48 @@ console.log('\n[12] A species the file only has as a forme still resolves');
     ok(!formes.greninja, 'a real "Greninja" key wins over "Greninja-Bond"');
     ok(formes.keldeo === 'Keldeo-Resolute', 'and Keldeo still resolves');
   }
+
+  // Ambiguity is reported, not swallowed. The panel used to tell the user the
+  // format had no data for these species, which is false — it has two sets and
+  // cannot tell which one is standing there.
+  {
+    const g = F.formeGroups(['Charizard-Mega-X', 'Charizard-Mega-Y', 'Pikachu-Starter']);
+    ok(Array.isArray(g.charizard) && g.charizard.length === 2,
+      `Charizard is reported as torn between ${(g.charizard || []).join(' and ') || 'NOTHING'}`);
+    ok(!g.pikachu, 'a base that resolves cleanly is not in the ambiguous set');
+    ok(!F.formeIndex(['Charizard-Mega-X', 'Charizard-Mega-Y']).charizard,
+      'and formeIndex still refuses to pick one of them');
+  }
+
+  // The two cases the scheduled drift check found in the live data.
+  const champD = 'gen9championsrandomdoublesbattle.stats.json';
+  if (fs.existsSync(path.join(DATA_DIR, champD))) {
+    const g = F.formeGroups(Object.keys(load(champD)));
+    ok(g.greninja && g.greninja.length === 2,
+      `Champions doubles Greninja: ${(g.greninja || []).join(' / ') || 'NOT REPORTED'}`);
+  }
+  if (fs.existsSync(path.join(DATA_DIR, lg))) {
+    const g = F.formeGroups(Object.keys(load(lg)));
+    ok(g.charizard && g.mewtwo, "Let's Go reports both Charizard and Mewtwo as ambiguous");
+  }
+}
+
+// ---------------------------------------------------------------------------
+console.log('\n[13] Every published format the panel claims to support resolves');
+{
+  require('../src/formats.js');
+  const F = globalThis.RSFormats;
+  // A format in SUPPORTED with no data file is a panel that opens and then
+  // says nothing; an alias pointing at a missing file is the same bug.
+  for (const id of F.SUPPORTED) {
+    const r = F.resolve('battle-' + id + '-1234567890');
+    ok(r.ok && r.file === id, `${id} resolves to its own file`);
+  }
+  for (const [alias, file] of Object.entries(F.EXACT_ALIASES)) {
+    const r = F.resolve('battle-' + alias + '-1234567890');
+    ok(r.ok && r.file === file && F.SUPPORTED.includes(file),
+      `${alias} -> ${file}, which is supported`);
+  }
 }
 
 console.log('\n' + (failures ? `${failures} FAILURE(S)` : 'all checks passed'));

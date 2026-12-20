@@ -15,7 +15,10 @@
     'gen5randombattle', 'gen6randombattle', 'gen7randombattle', 'gen8randombattle',
     'gen9randombattle',
     'gen9randomdoublesbattle', 'gen9championsrandomdoublesbattle',
-    'gen9babyrandombattle', 'gen8bdsprandombattle', 'gen7letsgorandombattle'
+    'gen9babyrandombattle', 'gen8bdsprandombattle', 'gen7letsgorandombattle',
+    // Published upstream and absent from this list until Dec 2026, so the
+    // panel simply never appeared in them.
+    'gen9championsrandombattle'
   ];
 
   // Same set generator, different lobby rules (timer, ladder). Sets are identical.
@@ -23,6 +26,9 @@
     gen9randombattleblitz: 'gen9randombattle',
     gen9unratedrandombattle: 'gen9randombattle',
     gen9randomdoublesbattleblitz: 'gen9randomdoublesbattle',
+    // Upstream publishes this separately but its contents are byte-identical
+    // to gen9randombattle, so it shares the file rather than duplicating it.
+    gen99for9randombattle: 'gen9randombattle',
     gen8unratedrandombattle: 'gen8randombattle',
     gen8randombattleblitz: 'gen8randombattle'
   };
@@ -102,9 +108,18 @@
    * "Qwilfish" would be worse than serving nothing.
    *
    * So this is an allowlist of suffixes where the base name is genuinely what
-   * the client shows, and it resolves only when exactly one candidate exists.
-   * Urshifu in gen8 has three (-Gmax, -Rapid-Strike, -Rapid-Strike-Gmax) and
-   * stays unresolved rather than guessed at.
+   * the client shows, and it resolves only when exactly one candidate SURVIVES
+   * the allowlist. Urshifu in gen8 publishes three keys (-Gmax, -Rapid-Strike,
+   * -Rapid-Strike-Gmax) but only -Gmax is a latent suffix, so "Urshifu"
+   * resolves to Urshifu-Gmax — which is right, because -Rapid-Strike appears
+   * under its own full name.
+   *
+   * Genuine ambiguity is rarer and is left unresolved on purpose: a Charizard
+   * in Let's Go could be heading for Mega-X or Mega-Y, and a Greninja in
+   * Champions doubles could be the Bond one or the Mega one. Guessing there
+   * would put a confident wrong set on screen. formeGroups() below reports
+   * those so the panel can say which formes it is torn between instead of
+   * claiming the format has no data for the species at all.
    */
   var LATENT_SUFFIX = {
     bond: true,        // Greninja-Bond — shows as Greninja until it becomes Ash
@@ -121,7 +136,7 @@
    * baseId -> the single data key it should resolve to.
    * Built once per data file; pass it that file's species keys.
    */
-  function formeIndex(keys) {
+  function candidatesByBase(keys) {
     var byBase = {};
     var have = {};
     (keys || []).forEach(function (k) { have[toId(k)] = true; });
@@ -136,10 +151,28 @@
       if (!LATENT_SUFFIX[toId(k.slice(cut + 1))]) return;
       (byBase[bid] = byBase[bid] || []).push(k);
     });
+    return byBase;
+  }
 
+  function formeIndex(keys) {
+    var byBase = candidatesByBase(keys);
     var out = {};
     Object.keys(byBase).forEach(function (b) {
       if (byBase[b].length === 1) out[b] = byBase[b][0];
+    });
+    return out;
+  }
+
+  /**
+   * baseId -> the candidate keys, for bases that formeIndex refuses to resolve
+   * because more than one latent forme could be the thing on the field.
+   * The panel uses this to name the formes rather than report no data.
+   */
+  function formeGroups(keys) {
+    var byBase = candidatesByBase(keys);
+    var out = {};
+    Object.keys(byBase).forEach(function (b) {
+      if (byBase[b].length > 1) out[b] = byBase[b].slice();
     });
     return out;
   }
@@ -153,6 +186,7 @@
     generation: generation,
     isDoubles: isDoubles,
     formeIndex: formeIndex,
+    formeGroups: formeGroups,
     toId: toId
   };
 })(typeof globalThis !== 'undefined' ? globalThis : self);

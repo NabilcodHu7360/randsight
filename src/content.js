@@ -210,7 +210,8 @@
         delete lastFetchError[file];
         setsCache[file] = {
           sets: res.sets, index: indexSets(res.sets),
-          formes: F.formeIndex(Object.keys(res.sets)), fetchedAt: res.fetchedAt,
+          formes: F.formeIndex(Object.keys(res.sets)),
+          formeGroups: F.formeGroups(Object.keys(res.sets)), fetchedAt: res.fetchedAt,
           stale: res.stale, error: res.error, species: res.species
         };
       }
@@ -294,7 +295,17 @@
     };
 
     if (!found) {
-      vm.unsupported = 'No randbats data for ' + p.species + ' in this format.';
+      // Distinguish "this format genuinely has nothing for that species" from
+      // "the format has several formes and the field does not say which one
+      // this is". The second used to report the first, which reads as a gap in
+      // the data rather than as the honest uncertainty it actually is.
+      var torn = bundle.formeGroups && bundle.formeGroups[toId(p.species)];
+      if (torn && torn.length) {
+        vm.unsupported = p.species + ' could be ' + torn.join(' or ') +
+          ' here, and nothing revealed yet says which. Sets differ between them.';
+      } else {
+        vm.unsupported = 'No randbats data for ' + p.species + ' in this format.';
+      }
       return vm;
     }
 
