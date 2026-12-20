@@ -26,7 +26,9 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
-const { Teams, Dex } = require('pokemon-showdown');
+const SIM = require('../test/simulator.js');
+const { Teams, Dex } = SIM.lib;
+console.log(SIM.banner());
 
 // The generator emits move IDs ("stoneedge") while items, abilities, Tera types
 // and roles already come through as display names. The client and the published

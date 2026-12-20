@@ -33,7 +33,15 @@ jobs:
       # extension, so it stays a dev dependency and is installed fresh here to
       # pick up the latest sets.
       - name: Install the current Showdown package
-        run: npm install --no-save pokemon-showdown
+        run: |
+          # Build the simulator from master rather than installing the npm
+          # release. The release lags master by months — measured 2026-12-20,
+          # 77 species differ in gen9randombattle and 355 in Champions doubles.
+          # Tables built from the release describe a different game from the
+          # marginals we fetch from pkmn/randbats, which are generated from master.
+          git clone --depth 1 https://github.com/smogon/pokemon-showdown.git /tmp/ps
+          cd /tmp/ps && npm install --no-audit --no-fund && node build
+          echo "RS_PS_DIST=/tmp/ps/dist/sim" >> "$GITHUB_ENV"
 
       - name: Rebuild joint tables
         run: node scripts/build-joint.js 60000

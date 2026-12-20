@@ -28,7 +28,7 @@ const STATS = path.join(DATA, 'g9stats.json');
 const TEAMS = parseInt(process.argv[2], 10) || 4000;
 
 let Teams;
-try { Teams = require('pokemon-showdown').Teams; }
+try { Teams = require('./simulator.js').Teams; }
 catch (e) { console.log('SKIP  pokemon-showdown not installed'); process.exit(0); }
 if (!fs.existsSync(TABLE)) { console.log('SKIP  no joint table (npm run build-joint)'); process.exit(0); }
 

@@ -31,7 +31,7 @@ const TEAMS = parseInt(process.argv[2], 10) || 2000;
 
 let Teams;
 try {
-  Teams = require('pokemon-showdown').Teams;
+  Teams = require('./simulator.js').Teams;
 } catch (e) {
   console.log('SKIP  pokemon-showdown not installed (npm install pokemon-showdown)');
   process.exit(0);

@@ -18,7 +18,7 @@ const E = globalThis.RSEngine;
 
 const DATA = process.env.RBL_DATA || '/tmp/rb';
 const TEAMS = parseInt(process.argv[2], 10) || 3000;
-const { Teams } = require('pokemon-showdown');
+const { Teams } = require('./simulator.js').lib;
 const stats = JSON.parse(fs.readFileSync(path.join(DATA, 'g9stats.json'), 'utf8'));
 
 const id = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '');
