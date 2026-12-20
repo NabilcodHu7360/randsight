@@ -155,7 +155,11 @@
         loPct: range.lo,
         hiPct: range.hi,
         ko: ko,
-        desc: desc
+        desc: desc,
+        // Needed by the Switch tab's endure check: Focus Sash and Sturdy stop
+        // ONE strike, so a multi-hit move goes straight through them.
+        hits: move.hits || 1,
+        priority: move.priority || 0
       };
     } catch (e) {
       return null;
@@ -514,6 +518,33 @@
     };
   }
 
+  /**
+   * A move's priority bracket, without running a calculation.
+   *
+   * Raw Speed decides who moves first only WITHIN a priority bracket. Ice
+   * Shard at +1 goes before anything at +0 however slow its user is, so a
+   * panel that compares Speed alone tells you that you are slower in exactly
+   * the situation where you are not.
+   */
+  function movePriority(gen, name) {
+    var L = lib();
+    if (!L || !name) return 0;
+    try {
+      var m = new L.Move(gen, name);
+      return (m && typeof m.priority === 'number') ? m.priority : 0;
+    } catch (e) { return 0; }
+  }
+
+  /** The best positive-priority damaging move in a list, or null. */
+  function bestPriorityMove(gen, names) {
+    var best = null;
+    (names || []).forEach(function (n) {
+      var p = movePriority(gen, n);
+      if (p > 0 && (!best || p > best.priority)) best = { name: n, priority: p };
+    });
+    return best;
+  }
+
   root.RSDamage = {
     matchup: matchup,
     itemVariants: itemVariants,
@@ -521,6 +552,8 @@
     crossVariants: crossVariants,
     calcAcrossItems: calcAcrossItems,
     calcMove: calcMove,
+    movePriority: movePriority,
+    bestPriorityMove: bestPriorityMove,
     makePokemon: makePokemon,
     buildField: buildField,
     spread: spread,

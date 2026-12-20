@@ -648,6 +648,44 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await p.close();
   }
 
+  console.log('\n[13] A Focus Sash holder is not reported as dead');
+  {
+    // The Switch tab decided survival as `worstPct < hpPct`, pure arithmetic
+    // that cannot see an item. A healthy Focus Sash holder facing a lethal
+    // roll was ranked as a guaranteed KO and dropped out of the list — the
+    // "recommending a corpse" bug pointing the other way, hiding the switch
+    // that actually works.
+    const p = await browser.newPage({ viewport: { width: 1180, height: 1000 } });
+    await p.goto(`http://127.0.0.1:${PORT}/test/harness.html?sash=1`);
+    await p.waitForFunction(() => window.__harness && window.__harness.ready(), { timeout: 15000 });
+    await p.evaluate(() => window.__harness.showTab('Switch'));
+    await p.waitForTimeout(500);
+
+    const rows = await p.evaluate(() => window.__harness.switches());
+    const by = n => rows.find(r => (r.species || '').indexOf(n) === 0);
+
+    const sash = by('Sunkern');
+    ok(!!sash, `the Sash holder is on the switch list (${rows.length} rows)`);
+    ok(sash && /1 HP/.test(sash.survives || ''),
+      `full-HP Focus Sash reads "${sash && sash.survives}" rather than KO`);
+
+    const sturdy = by('Geodude');
+    ok(sturdy && /1 HP/.test(sturdy.survives || ''),
+      `Sturdy does the same job without an item ("${sturdy && sturdy.survives}")`);
+
+    // The guard. Sash does nothing below full HP, and a fix that forgets
+    // that trades one wrong answer for a worse one.
+    const chipped = by('Sunflora');
+    ok(chipped && !/1 HP/.test(chipped.survives || ''),
+      `a Sash holder at 64% is still a KO ("${chipped && chipped.survives}")`);
+
+    const mamo = by('Mamoswine');
+    ok(!!mamo && /\+1/.test(mamo.speed || ''),
+      `a slower Ice Shard holder is marked as moving first (speed cell: "${mamo && mamo.speed}")`);
+
+    await p.close();
+  }
+
   server.close();
   await browser.close();
 

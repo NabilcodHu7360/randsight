@@ -693,3 +693,18 @@
   #rs-panel .rs-chip { border: 1px solid var(--rs-edge); }
   #rs-panel :focus-visible { outline-width: 3px; }
 }
+
+/* Priority marker on a Switch row. Sits beside the speed triangle and carries
+   its own meaning in text, because the triangle alone says "slower" in exactly
+   the case where a priority move means you are not. */
+#rs-panel .rs-prio {
+  flex: 0 0 auto;
+  margin-left: 2px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--rs-bg-3);
+  color: var(--rs-accent);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

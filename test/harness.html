@@ -32,6 +32,8 @@ const Q = new URLSearchParams(location.search);
 //   ?nanhp=1       our active has no numeric hp (the old "about NaN hits")
 //   ?spectate=1    no myPokemon: only what a spectator can see
 //   ?pos=off       seed a saved panel position from a much bigger monitor
+//   ?sash=1        a full-HP Focus Sash holder, and a Sturdy one, both facing
+//                  a lethal roll; plus a slow holder of a +1 priority move
 // ---------------------------------------------------------------------------
 const RQ = {
   socket: !!Q.get('socket'),
@@ -40,7 +42,8 @@ const RQ = {
   unknownmon: !!Q.get('unknownmon'),
   nanhp: !!Q.get('nanhp'),
   spectate: !!Q.get('spectate'),
-  pos: Q.get('pos') || ''
+  pos: Q.get('pos') || '',
+  sash: !!Q.get('sash')
 };
 
 // Passive recorder: what the page bridge actually posted, so a test can ask
@@ -251,6 +254,52 @@ if (RQ.unknownmon) {
   });
 }
 
+// Focus Sash, Sturdy and priority.
+//
+// The two endure cases need a Pokemon the foe genuinely one-shots, and the
+// damage calc uses REAL base stats, not the mock Dex above — so picking a
+// species that merely sounds frail is not enough (Shuckle has the best
+// defences in the game). Level 5 against a level 78 attacker is lethal
+// whatever the species, which is the point: at full HP the Sash holds and the
+// Pokemon lives at 1 HP, where the old `worstPct < hpPct` arithmetic called
+// it a guaranteed KO and dropped it from the ranking.
+//
+// Mamoswine is slower than the foe's active but carries Ice Shard, so the
+// bare speed triangle used to say "slower" in the one case where it is first.
+if (RQ.sash) {
+  [['Sunkern', 'Focus Sash', 'Chlorophyll'],
+   ['Geodude', 'Leftovers', 'Sturdy']].forEach(function (row) {
+    nearPokemon.push(mon({ speciesForme: row[0], name: row[0],
+                           ident: 'p1: ' + row[0], level: 5, hp: 22, maxhp: 22 }));
+    myPokemon.push({
+      ident: 'p1: ' + row[0], speciesForme: row[0], level: 5,
+      stats: { atk: 10, def: 10, spa: 10, spd: 10, spe: 12 }, maxhp: 22,
+      moves: ['Tackle'], item: row[1],
+      baseAbility: row[2], ability: row[2], teraType: 'Normal'
+    });
+  });
+  // The guard: a Sash holder that has already taken a scratch gets nothing
+  // from it. If this one ever reads "1 HP" the fix has overshot into the
+  // opposite bug — promising a survival that does not happen.
+  nearPokemon.push(mon({ speciesForme: 'Sunflora', name: 'Sunflora',
+                         ident: 'p1: Sunflora', level: 5, hp: 14, maxhp: 22 }));
+  myPokemon.push({
+    ident: 'p1: Sunflora', speciesForme: 'Sunflora', level: 5,
+    stats: { atk: 10, def: 10, spa: 10, spd: 10, spe: 12 }, maxhp: 22,
+    moves: ['Tackle'], item: 'Focus Sash',
+    baseAbility: 'Chlorophyll', ability: 'Chlorophyll', teraType: 'Normal'
+  });
+
+  nearPokemon.push(mon({ speciesForme: 'Mamoswine', name: 'Mamoswine',
+                         ident: 'p1: Mamoswine', level: 75, hp: 300, maxhp: 300 }));
+  myPokemon.push({
+    ident: 'p1: Mamoswine', speciesForme: 'Mamoswine', level: 75,
+    stats: { atk: 260, def: 150, spa: 110, spd: 130, spe: 90 }, maxhp: 300,
+    moves: ['Ice Shard', 'Earthquake', 'Knock Off', 'Icicle Crash'],
+    item: 'Life Orb', baseAbility: 'Thick Fat', ability: 'Thick Fat', teraType: 'Ice'
+  });
+}
+
 // Our active Pokemon with no numeric hp at all. `hp / maxhp` is NaN, which is
 // how "about NaN hits" reached the screen. The foe's HP is unreadable too, so
 // content.js's hpPercent() helper is on the path as well.
@@ -405,7 +454,8 @@ window.__harness = {
       active: / · in now$/.test(r.querySelector('.rs-row-name').textContent),
       dmg: r.querySelector('.rs-dmg-pct')?.textContent,
       survives: r.querySelector('.rs-dmg-prob')?.textContent,
-      speed: r.querySelector('.rs-spd-mark')?.textContent || null,
+      speed: [r.querySelector('.rs-spd-mark')?.textContent,
+              r.querySelector('.rs-prio')?.textContent].filter(Boolean).join(' ') || null,
       title: r.title || ''
     }));
   },

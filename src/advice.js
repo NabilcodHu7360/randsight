@@ -185,6 +185,30 @@
    * @param o.team    our full team from the bridge
    * @param o.damage  the RSDamage module
    */
+  // Abilities that ignore Sturdy. Focus Sash is an item, so these do not
+  // touch it — only the ability.
+  var MOLD_BREAKERS = { 'Mold Breaker': 1, 'Teravolt': 1, 'Turboblaze': 1 };
+
+  /**
+   * Does this slot survive a lethal hit on 1 HP?
+   *
+   * Focus Sash and Sturdy both do it, and both only from FULL HP against a
+   * single strike. Until now the Switch tab decided survival as
+   * `worstPct < hpPct` — pure arithmetic that cannot see either — so a
+   * healthy Sash holder facing a 104% roll was reported as a guaranteed KO
+   * and quietly dropped out of the ranking. That is the same class of error
+   * as recommending a Pokemon that dies, pointing the other way: it hides
+   * the switch that actually works.
+   */
+  function enduresLethal(slot, worst, attackerAbility) {
+    if (!slot || !worst) return null;
+    if (!slot.maxhp || slot.hp !== slot.maxhp) return null;   // full HP only
+    if ((worst.hits || 1) > 1) return null;                   // Sash stops one strike
+    if (slot.item === 'Focus Sash') return 'Focus Sash';
+    if (slot.ability === 'Sturdy' && !MOLD_BREAKERS[attackerAbility]) return 'Sturdy';
+    return null;
+  }
+
   function switches(o) {
     var D = o && o.damage;
     if (!D || !D.ready() || !o.team || !o.team.length || !o.foeVM || !o.foeRaw) return null;
@@ -234,6 +258,13 @@
       attackers.push({
         pk: pk,
         species: t.raw.species,
+        // Only a REVEALED ability counts here. The Sturdy check must not be
+        // overturned by a Mold Breaker that is merely possible — a guess that
+        // takes a live switch off the board is worse than no guess.
+        ability: (function () {
+          var a = (t.vm.abilities || []).filter(function (x) { return x.revealed; })[0];
+          return a ? a.name : '';
+        }()),
         moves: (t.vm.moves || []).filter(function (m) {
           // A move with no PP left cannot be the thing that kills you.
           return !m.spent && (m.revealed || m.prob >= 0.02);
@@ -290,6 +321,8 @@
             row.worstProb = weight;
             row.worstFrom = att.species;
             row.ko = r.ko;
+            row.worstHits = r.hits || 1;
+            row.worstAbility = att.ability || '';
           }
         });
       });
@@ -305,12 +338,27 @@
           ? mySpe < o.speed.them.value : mySpe > o.speed.them.value };
       }
 
+      // Raw Speed only decides order WITHIN a priority bracket. A slow
+      // Pokemon holding Ice Shard still moves first, and the panel was
+      // reporting it as slower in exactly that case. Trick Room does not
+      // reorder brackets either, so this holds under it too.
+      if (!row.speed || !row.speed.faster) {
+        var pm = D.bestPriorityMove(gen, slot.moves || []);
+        if (pm) row.firstVia = pm;   // { name, priority }
+      }
+
       // Damage is a share of MAX hp; survival is against what's left.
       row.survives = row.worstPct > 0 ? (row.worstPct < row.hpPct) : true;
+
+      // ...unless something holds it at 1 HP.
+      if (!row.survives) {
+        var held = enduresLethal(slot, { hits: row.worstHits }, row.worstAbility);
+        if (held) { row.survives = true; row.endured = held; }
+      }
       // How much HP is still standing after the worst hit. This, not raw
       // damage, is what "safest" means — a chip-damaged wall that takes 68%
       // is dead, and a healthy one that takes 64% is not.
-      row.left = Math.max(row.hpPct - row.worstPct, 0);
+      row.left = row.endured ? 1 : Math.max(row.hpPct - row.worstPct, 0);
       return row;
     });
 

@@ -834,11 +834,13 @@
     if (safest && safest.survives) {
       body.appendChild(verdictLine(
         'Safest switch: ' + safest.species +
-        (safest.worstPct > 0
-          ? ' — takes about ' + Math.round(safest.worstPct) + '%, leaving ' +
-            Math.round(safest.left) + '%'
-          : ' — takes nothing'),
-        'good'));
+        (safest.endured
+          ? ' — only ' + safest.endured + ' keeps it alive, at 1 HP'
+          : (safest.worstPct > 0
+            ? ' — takes about ' + Math.round(safest.worstPct) + '%, leaving ' +
+              Math.round(safest.left) + '%'
+            : ' — takes nothing')),
+        safest.endured ? 'ok' : 'good'));
     } else if (safest) {
       // Saying "safest" about something that dies is worse than saying nothing.
       body.appendChild(verdictLine(
@@ -878,6 +880,14 @@
         m.setAttribute('aria-hidden', 'true');   // folded into the row label
         row.appendChild(m);
       }
+      // Slower on raw Speed but holding priority — the case where the bare
+      // triangle was not just unhelpful but actively wrong.
+      if (r.firstVia) {
+        var pr = h('span', 'rs-prio', '+' + r.firstVia.priority);
+        pr.title = r.firstVia.name + ' moves first (priority +' +
+          r.firstVia.priority + ') despite the Speed tier';
+        row.appendChild(pr);
+      }
 
       row.appendChild(h('span', 'rs-dmg-pct',
         r.fainted ? '\u2014' : (r.worstPct > 0 ? Math.round(r.worstPct) + '%' : 'nothing')));
@@ -893,6 +903,11 @@
       } else if (!r.survives) {
         verdict = cue(h('span', 'rs-dmg-prob rs-ko-yes', 'KO'), CUE.no);
         cue(row, null, 'ko');
+      } else if (r.endured) {
+        // Plain "yes" would hide that this is a one-shot reprieve at 1 HP.
+        verdict = cue(h('span', 'rs-dmg-prob rs-ko-no', '1 HP'), CUE.yes);
+        verdict.title = r.endured + ' holds it at 1 HP';
+        cue(row, null, 'safe');
       } else {
         verdict = cue(h('span', 'rs-dmg-prob rs-ko-no', 'yes'), CUE.yes);
         cue(row, null, 'safe');
