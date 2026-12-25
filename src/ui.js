@@ -8,7 +8,7 @@
   'use strict';
 
   var el, headSub, body, foot, tabBar, themeBtn, collapseBtn, state = {
-    collapsed: false, light: false, expanded: {}, pos: null, size: null, tab: 'sets'
+    collapsed: false, light: false, theme: 'match', expanded: {}, pos: null, size: null, tab: 'sets'
   };
   var lastView = null;
   var onPersist = function () {};
@@ -16,6 +16,79 @@
   function nextId(p) { uid += 1; return p + '-' + uid; }
 
   var TABS = [['sets', 'Sets'], ['damage', 'Damage'], ['switch', 'Switch']];
+
+  // Themes are CSS-only: each id matches a block in overlay.css that sets the
+  // semantic tokens, so adding one costs a block there and a row here. `light`
+  // is carried because saved layouts from before themes existed only stored
+  // that boolean, and those users should land somewhere sensible.
+  var THEMES = [
+    // First, and the default. Randsight renders INSIDE Showdown, and the
+    // 80,000-user tool defaults to the host's scheme rather than imposing its
+    // own (its setting is literally forcedColorScheme: 'showdown'). A dark
+    // panel pinned to a light client looks like it belongs to someone else.
+    // The client marks it on <html>, which the isolated world can read
+    // directly -- no bridge to the page needed.
+    { id: 'match', label: 'Match Showdown', cls: null,    light: null  },
+    { id: 'dark',  label: 'Dark',  cls: '',               light: false },
+    { id: 'slate', label: 'Slate', cls: 'rs-theme-slate', light: false },
+    { id: 'ember', label: 'Ember', cls: 'rs-theme-ember', light: false },
+    { id: 'orchid', label: 'Orchid', cls: 'rs-theme-orchid', light: false },
+    { id: 'light', label: 'Light', cls: 'rs-light',       light: true  },
+    { id: 'paper', label: 'Paper', cls: 'rs-theme-paper', light: true  }
+  ];
+
+  function themeIndex() {
+    for (var i = 0; i < THEMES.length; i++) {
+      if (THEMES[i].id === state.theme) return i;
+    }
+    // A layout saved before themes existed has `light` but no `theme`; honour
+    // the choice it recorded rather than silently moving the user to 'match'.
+    return state.light ? indexOfId('light') : indexOfId('dark');
+  }
+
+  function indexOfId(id) {
+    for (var i = 0; i < THEMES.length; i++) { if (THEMES[i].id === id) return i; }
+    return 0;
+  }
+
+  // What the Showdown client is currently set to. It toggles `dark` on <html>
+  // (client.js: $('html').toggleClass('dark', ...)), so this is a plain read.
+  function hostIsDark() {
+    try {
+      return document.documentElement.classList.contains('dark');
+    } catch (e) { return false; }
+  }
+
+  var hostWatch = null;
+  // On 'match', a user flipping Showdown's own theme mid-battle should carry
+  // the panel with it. Watching one attribute on one element is cheap; polling
+  // or re-reading on every render would not be.
+  function watchHost() {
+    if (hostWatch || typeof MutationObserver !== 'function') return;
+    hostWatch = new MutationObserver(function () {
+      if (THEMES[themeIndex()].cls === null) applyTheme();
+    });
+    try {
+      hostWatch.observe(document.documentElement,
+        { attributes: true, attributeFilter: ['class'] });
+    } catch (e) { hostWatch = null; }
+  }
+
+  function applyTheme() {
+    watchHost();
+    var t = THEMES[themeIndex()];
+    for (var i = 0; i < THEMES.length; i++) {
+      if (THEMES[i].cls) el.classList.remove(THEMES[i].cls);
+    }
+    // 'match' has no palette of its own; it resolves to the host's.
+    var cls = t.cls === null ? (hostIsDark() ? '' : 'rs-light') : t.cls;
+    if (cls) el.classList.add(cls);
+    el.setAttribute('data-rs-theme', t.id);
+    if (themeBtn) {
+      themeBtn.title = 'Theme: ' + t.label + ' (click to change)';
+      themeBtn.setAttribute('aria-label', 'Theme: ' + t.label);
+    }
+  }
 
   function h(tag, cls, text) {
     var n = document.createElement(tag);
@@ -85,14 +158,17 @@
 
     themeBtn = h('button', 'rs-btn', '◐');
     themeBtn.type = 'button';
-    themeBtn.title = 'Toggle light / dark';
-    themeBtn.setAttribute('aria-label', 'Light theme');
-    themeBtn.setAttribute('aria-pressed', 'false');
+    themeBtn.title = 'Theme: ' + THEMES[themeIndex()].label + ' (click to change)';
+    themeBtn.setAttribute('aria-label', 'Theme: ' + THEMES[themeIndex()].label);
     themeBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      state.light = !state.light;
-      el.classList.toggle('rs-light', state.light);
-      themeBtn.setAttribute('aria-pressed', state.light ? 'true' : 'false');
+      // Cycles rather than toggles. People stare at this panel for hours and
+      // ask for their own colour; a theme is one CSS block, so the only thing
+      // that would make it expensive is hard-coding a scheme into components.
+      var next = (themeIndex() + 1) % THEMES.length;
+      state.theme = THEMES[next].id;
+      state.light = !!THEMES[next].light;        // kept for saved layouts
+      applyTheme();
       onPersist(state);
     });
 
@@ -276,9 +352,8 @@
     build();
     if (!saved) return;
     state = Object.assign(state, saved);
-    el.classList.toggle('rs-light', !!state.light);
     el.classList.toggle('rs-collapsed', !!state.collapsed);
-    themeBtn.setAttribute('aria-pressed', state.light ? 'true' : 'false');
+    applyTheme();
     syncCollapseBtn();
     if (state.pos && state.pos.left) {
       el.style.right = 'auto';

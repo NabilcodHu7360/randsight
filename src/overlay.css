@@ -7,39 +7,186 @@
    capped at the alphas below for the same reason; raising one silently breaks
    the contrast budget, and test/a11y.test.js measures the rendered result. */
 #rs-panel {
-  --rs-bg: #171a20;
-  --rs-bg-2: #1e222a;
-  --rs-bg-3: #272c36;
-  --rs-line: #3d4453;        /* decorative hairlines */
-  --rs-edge: #717a8c;        /* boundaries of real controls: >= 3:1 */
+  /* Ground. A single flat fill reads as a rectangle pasted onto the page; the
+     gradient is 4% of lightness across the whole height, which is enough to
+     read as a surface and not enough to fight the data sitting on it. */
+  /* The ground sits BELOW the cards, and the old gradient broke that: its top
+     stop (#171b22) was within three points of the card colour (#1b1f27), so
+     cards stopped separating from the ground at the top of the panel and the
+     whole thing read as one flat sheet. Deeper ground, decisive steps -- about
+     eleven points between each surface, which survives a dim monitor. */
+  --rs-bg: #0c0f16;
+  --rs-bg-grad: linear-gradient(180deg, #11151e 0%, #0a0d13 100%);
+  --rs-bg-2: #171c27;
+  --rs-bg-3: #222838;
+  --rs-line: #2f3747;        /* decorative hairlines */
+  --rs-edge: #6f7889;        /* boundaries of real controls: >= 3:1 */
   --rs-focus: #8bb9ff;
   --rs-fg: #eef1f6;
-  --rs-fg-dim: #adb6c5;
-  --rs-fg-faint: #949eb0;
+  --rs-fg-dim: #aeb7c6;
+  --rs-fg-faint: #99a3b4;
+  /* INTERACTIVE ONLY. Not for data, not for emphasis — if it is blue, the
+     cursor can do something to it. Certainty is --rs-known; quantity is
+     --rs-quant. Mixing them cost a reader a beat on every row. */
   --rs-accent: #8fbcff;
+  --rs-quant: #79839a;       /* probability bars: quantity, not action */
+  --rs-quant-bed: #262d3b;
   --rs-known: #61e396;
   --rs-warn: #f9c64d;
   --rs-danger: #ffa1a1;
-  --rs-shadow: 0 8px 32px rgba(0, 0, 0, .45);
+  --rs-shadow: 0 10px 34px rgba(0, 0, 0, .5);
+
+  /* Type: three sizes and a label style. Seven sizes spanning three pixels is
+     not a hierarchy — a half-pixel step is invisible, so nothing reads as more
+     important than anything else. */
+  /* Spacing. Six steps, from twelve ad-hoc values (1,2,3,4,5,6,7,8,9,10,14,22)
+     that differed by a pixel in places no one could see.
+
+     "Gap = small text height" governs the gap BETWEEN groups, not padding
+     inside rows: collapsing every 8 and 9 up to 10 cost a whole card of
+     density on a panel read mid-turn, which is a bad trade for air nobody
+     asked for. Inner steps stay tight; the extra breathing room goes into the
+     panel's side margin (s6). */
+  --rs-s1: 2px;
+  --rs-s2: 4px;
+  --rs-s3: 6px;
+  --rs-s4: 8px;
+  --rs-s5: 12px;
+  --rs-s6: 20px;
+  --rs-gap-group: var(--rs-t-sub);   /* 10px, by the rule above */
+
+  --rs-t-name: 14px;         /* panel title, Pokemon names */
+  --rs-t-body: 12px;         /* every piece of content */
+  --rs-t-sub: 10px;          /* secondary, and caps labels by weight not size */
+
+  /* Radius: three. 3-against-4 and 6-against-7 are differences nobody sees and
+     everybody has to re-decide. */
+  --rs-r-card: 8px;
+  --rs-r-row: 4px;
+  --rs-r-pill: 999px;
 
   position: fixed;
   z-index: 2147483000;
   top: 64px;
   right: 16px;
-  width: 340px;
+  width: 380px;
   max-height: calc(100vh - 96px);
   display: flex;
   flex-direction: column;
   background: var(--rs-bg);
+  background-image: var(--rs-bg-grad);
   color: var(--rs-fg);
   border: 1px solid var(--rs-line);
-  border-radius: 10px;
+  border-radius: var(--rs-r-card);
   box-shadow: var(--rs-shadow);
-  font: 12px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font: var(--rs-t-body)/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   overflow: hidden;
   resize: both;
-  min-width: 260px;
+  min-width: 300px;
   min-height: 120px;
+}
+
+/* Tints are mixed FROM the semantic token rather than written as a literal
+   rgba. A literal is a second hue hiding in the stylesheet: the Tera chip's
+   blue bed stayed blue under the amber theme, which is exactly the "one hue
+   per colour" failure that is invisible until you put two themes side by
+   side. color-mix keeps every tint tied to the theme that owns it. */
+
+/* ---------------------------------------------------------------------------
+   Themes.
+
+   A theme sets these semantic tokens and nothing else; every rule below reads
+   the tokens and never a literal, so a new theme is one block here and zero
+   changes anywhere else. That is deliberate — hard-coding one scheme into the
+   components is what makes a palette expensive to change later, and a panel
+   someone stares at for hours is exactly the thing people want their own
+   colour for.
+
+   Each is a tonal ladder off ONE hue, with the roles fixed across all of them:
+     bg      the ground          bg-2  raised surfaces (cards)
+     bg-3    controls            line  hairlines        edge  real borders
+     fg      primary text        fg-dim / fg-faint  the two steps down
+   Semantic colours (known / warn / danger) keep their meaning in every theme
+   and are tuned per ground so AA holds — test/a11y.test.js measures all of it.
+   --------------------------------------------------------------------------- */
+
+/* Slate — a colder, flatter ground for people who find the default too warm. */
+#rs-panel.rs-theme-slate {
+  --rs-bg: #0f1419;
+  --rs-bg-grad: linear-gradient(180deg, #131a21 0%, #0e1318 100%);
+  --rs-bg-2: #172029;
+  --rs-bg-3: #202b36;
+  --rs-line: #2d3a46;
+  --rs-edge: #6b7a88;
+  --rs-fg: #eef3f7;
+  --rs-fg-dim: #a8b6c3;
+  --rs-fg-faint: #93a2b0;
+  --rs-accent: #7fc4e8;
+  --rs-quant: #74869a;
+  --rs-quant-bed: #232e3a;
+  --rs-known: #5fdcb0;
+  --rs-focus: #7fc4e8;
+}
+
+/* Ember — warm ground, amber accent. The one that does not look like every
+   other dark developer tool. */
+#rs-panel.rs-theme-ember {
+  --rs-bg: #16130f;
+  --rs-bg-grad: linear-gradient(180deg, #1b1712 0%, #14110d 100%);
+  --rs-bg-2: #1f1a14;
+  --rs-bg-3: #2a241c;
+  --rs-line: #3d352a;
+  --rs-edge: #8a7a63;
+  --rs-fg: #f6f1e8;
+  --rs-fg-dim: #c4b8a5;
+  --rs-fg-faint: #ac9f8c;
+  --rs-accent: #f0b858;
+  --rs-quant: #9a8a72;
+  --rs-quant-bed: #332c22;
+  --rs-known: #7fd98f;
+  --rs-warn: #ffd083;
+  --rs-focus: #f0b858;
+}
+
+/* Orchid — the odd one. A plum ground with an orchid accent, low enough in
+   chroma that green/amber/red still read as themselves on top of it. Nothing
+   else on Showdown looks like this, which is the point. */
+#rs-panel.rs-theme-orchid {
+  --rs-bg: #15101b;
+  --rs-bg-grad: linear-gradient(180deg, #1b1423 0%, #130d18 100%);
+  --rs-bg-2: #211829;
+  --rs-bg-3: #2d2237;
+  --rs-line: #3a2e46;
+  --rs-edge: #8d7b9c;
+  --rs-fg: #f5eff8;
+  --rs-fg-dim: #c2b4cd;
+  --rs-fg-faint: #ab9cb7;
+  --rs-accent: #e7a6e2;
+  --rs-quant: #8f7f9c;
+  --rs-quant-bed: #2b2134;
+  --rs-known: #6fe0a8;
+  --rs-focus: #e7a6e2;
+}
+
+/* Paper — a lighter-than-light option for bright rooms. */
+#rs-panel.rs-theme-paper {
+  --rs-bg: #fbfaf7;
+  --rs-bg-grad: linear-gradient(180deg, #ffffff 0%, #f6f4ef 100%);
+  --rs-bg-2: #f2efe8;
+  --rs-bg-3: #e7e3d9;
+  --rs-line: #d6d1c5;
+  --rs-edge: #7d776a;
+  --rs-fg: #1a1813;
+  --rs-fg-dim: #4b463c;
+  --rs-fg-faint: #5c5649;
+  --rs-accent: #0f4c81;
+  --rs-quant: #6f6a5e;
+  --rs-quant-bed: #ddd8cc;
+  --rs-known: #074a22;
+  --rs-warn: #7a4208;
+  --rs-danger: #a01c1c;
+  --rs-focus: #0f4c81;
+  --rs-shadow: 0 8px 28px rgba(60, 50, 30, .16);
 }
 
 #rs-panel.rs-light {
@@ -53,6 +200,9 @@
   --rs-fg-dim: #48525f;
   --rs-fg-faint: #5a6371;
   --rs-accent: #1a45c4;
+  --rs-bg-grad: linear-gradient(180deg, #ffffff 0%, #f7f9fc 100%);
+  --rs-quant: #5d6775;
+  --rs-quant-bed: #dfe4ec;
   --rs-known: #095c27;
   --rs-warn: #7d3a06;
   --rs-danger: #a81919;
@@ -70,11 +220,11 @@
   content: attr(data-cue);
   font-style: normal;
   font-weight: 700;
-  margin-right: 3px;
+  margin-right: var(--rs-s2);
   flex: 0 0 auto;
 }
 #rs-panel .rs-chip[data-cue]::before,
-#rs-panel .rs-dmg-prob[data-cue]::before { margin-right: 2px; }
+#rs-panel .rs-dmg-prob[data-cue]::before { margin-right: var(--rs-s1); }
 
 /* ---------------- focus ----------------
    .rs-btn / .rs-tab / .rs-pair / .rs-more all start from `all: unset`,
@@ -83,7 +233,7 @@
 #rs-panel :focus-visible {
   outline: 2px solid var(--rs-focus);
   outline-offset: 1px;
-  border-radius: 3px;
+  border-radius: var(--rs-r-row);
 }
 /* Anything inside an overflow:hidden box has to draw its ring inwards. */
 #rs-panel .rs-mon-head:focus-visible,
@@ -96,8 +246,8 @@
 #rs-head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 8px 7px 10px;
+  gap: var(--rs-s3);
+  padding: var(--rs-s3) var(--rs-s4) var(--rs-s3) var(--rs-s4);
   background: var(--rs-bg-2);
   border-bottom: 1px solid var(--rs-line);
   cursor: move;
@@ -107,14 +257,14 @@
 
 #rs-title {
   font-weight: 650;
-  letter-spacing: .2px;
-  font-size: 12px;
+  letter-spacing: -.2px;
+  font-size: var(--rs-t-name);
   white-space: nowrap;
 }
 
 #rs-sub {
   color: var(--rs-fg-faint);
-  font-size: 10.5px;
+  font-size: var(--rs-t-sub);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -125,10 +275,10 @@
   all: unset;
   cursor: pointer;
   color: var(--rs-fg-dim);
-  font-size: 12px;
+  font-size: var(--rs-t-body);
   line-height: 1;
-  padding: 3px 5px;
-  border-radius: 4px;
+  padding: var(--rs-s2) var(--rs-s3);
+  border-radius: var(--rs-r-row);
   flex: 0 0 auto;
 }
 .rs-btn:hover { background: var(--rs-bg-3); color: var(--rs-fg); }
@@ -147,8 +297,8 @@
   flex: 1 1 0;
   text-align: center;
   cursor: pointer;
-  padding: 5px 0 4px;
-  font-size: 11px;
+  padding: var(--rs-s3) 0 var(--rs-s2);
+  font-size: var(--rs-t-body);
   font-weight: 600;
   color: var(--rs-fg-faint);
   border-bottom: 2px solid transparent;
@@ -167,23 +317,23 @@
 /* ---------------- damage ---------------- */
 
 .rs-matchup {
-  padding: 4px 6px 6px;
+  padding: var(--rs-s2) var(--rs-s3) var(--rs-s3);
   color: var(--rs-fg-dim);
-  font-size: 11.5px;
+  font-size: var(--rs-t-body);
   text-align: center;
   border-bottom: 1px solid var(--rs-line);
-  margin-bottom: 6px;
+  margin-bottom: var(--rs-s3);
 }
 .rs-matchup b { color: var(--rs-fg); }
 
 /* Alphas are part of the contrast budget — see the token block at the top. */
-.rs-row.rs-dmg > .rs-fill { background: rgba(248, 113, 113, .14); }
-.rs-row.rs-dmg.rs-rev > .rs-fill { background: rgba(248, 113, 113, .2); }
+.rs-row.rs-dmg > .rs-fill { background: color-mix(in srgb, var(--rs-danger) 14%, transparent); }
+.rs-row.rs-dmg.rs-rev > .rs-fill { background: color-mix(in srgb, var(--rs-danger) 20%, transparent); }
 
 .rs-dmg-pct {
   flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
-  font-size: 10.5px;
+  font-size: var(--rs-t-sub);
   font-weight: 600;
   color: var(--rs-fg);
   min-width: 58px;
@@ -192,7 +342,7 @@
 .rs-dmg-prob {
   flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
-  font-size: 10px;
+  font-size: var(--rs-t-sub);
   /* --dim, not --faint: this column sits on top of a tinted bar, and faint
      only clears AA against the plain surfaces. */
   color: var(--rs-fg-dim);
@@ -205,15 +355,15 @@
    below AA. Now: the word "immune", an italic, a mark, and a dashed edge. */
 .rs-row.rs-immune .rs-dmg-pct { color: var(--rs-fg-dim); font-weight: 400; font-style: italic; }
 .rs-row.rs-immune .rs-row-name { color: var(--rs-fg-dim); }
-.rs-row[data-state="immune"] { box-shadow: inset 2px 0 0 var(--rs-edge); padding-left: 8px; }
+.rs-row[data-state="immune"] { box-shadow: inset 2px 0 0 var(--rs-edge); padding-left: var(--rs-s4); }
 
-.rs-quiet { color: var(--rs-fg-faint); font-size: 11px; padding: 3px 5px; }
+.rs-quiet { color: var(--rs-fg-faint); font-size: var(--rs-t-body); padding: var(--rs-s2) var(--rs-s3); }
 .rs-assumes {
-  margin-top: 8px;
-  padding-top: 6px;
+  margin-top: var(--rs-s4);
+  padding-top: var(--rs-s3);
   border-top: 1px solid var(--rs-line);
   color: var(--rs-fg-faint);
-  font-size: 10px;
+  font-size: var(--rs-t-sub);
 }
 
 /* ---------------- body ---------------- */
@@ -222,12 +372,12 @@
   overflow-y: auto;
   overflow-x: hidden;
   flex: 1 1 auto;
-  padding: 6px;
+  padding: var(--rs-s3);
   scrollbar-width: thin;
   scrollbar-color: var(--rs-line) transparent;
 }
 #rs-body::-webkit-scrollbar { width: 8px; }
-#rs-body::-webkit-scrollbar-thumb { background: var(--rs-line); border-radius: 4px; }
+#rs-body::-webkit-scrollbar-thumb { background: var(--rs-line); border-radius: var(--rs-r-row); }
 
 #rs-panel.rs-collapsed #rs-body,
 #rs-panel.rs-collapsed #rs-foot { display: none; }
@@ -236,41 +386,41 @@
 .rs-empty {
   color: var(--rs-fg-faint);
   text-align: center;
-  padding: 22px 14px;
+  padding: var(--rs-s6) var(--rs-s5);
   line-height: 1.6;
 }
-.rs-empty b { color: var(--rs-fg-dim); display: block; margin-bottom: 4px; }
+.rs-empty b { color: var(--rs-fg-dim); display: block; margin-bottom: var(--rs-s2); }
 
 /* A deliberately low-pressure feedback request, shown only after several
    completed battles. It stays inside the panel and never blocks the game. */
 .rs-engagement {
-  margin: 7px 0 1px;
-  padding: 9px;
+  margin: var(--rs-s3) 0 var(--rs-s1);
+  padding: var(--rs-s4);
   background: var(--rs-bg-2);
   border: 1px solid var(--rs-edge);
-  border-radius: 7px;
+  border-radius: var(--rs-r-card);
 }
-.rs-engagement b { display: block; color: var(--rs-fg); margin-bottom: 2px; }
-.rs-engagement p { margin: 0 0 7px; color: var(--rs-fg-dim); font-size: 10.5px; }
-.rs-engagement-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.rs-engagement b { display: block; color: var(--rs-fg); margin-bottom: var(--rs-s1); }
+.rs-engagement p { margin: 0 0 var(--rs-s3); color: var(--rs-fg-dim); font-size: var(--rs-t-sub); }
+.rs-engagement-actions { display: flex; flex-wrap: wrap; gap: var(--rs-s2); }
 .rs-engagement-action,
 .rs-engagement-quiet button {
   all: unset;
   box-sizing: border-box;
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: var(--rs-r-row);
 }
 .rs-engagement-action {
-  padding: 4px 7px;
+  padding: var(--rs-s2) var(--rs-s3);
   color: var(--rs-fg);
   background: var(--rs-bg-3);
   border: 1px solid var(--rs-edge);
-  font-size: 10.5px;
+  font-size: var(--rs-t-sub);
   font-weight: 600;
 }
 .rs-engagement-action:hover { border-color: var(--rs-accent); color: var(--rs-accent); }
-.rs-engagement-quiet { display: flex; gap: 10px; margin-top: 7px; }
-.rs-engagement-quiet button { color: var(--rs-fg-faint); font-size: 10px; }
+.rs-engagement-quiet { display: flex; gap: var(--rs-s4); margin-top: var(--rs-s3); }
+.rs-engagement-quiet button { color: var(--rs-fg-faint); font-size: var(--rs-t-sub); }
 .rs-engagement-quiet button:hover { color: var(--rs-fg); text-decoration: underline; }
 
 /* ---------------- pokemon card ---------------- */
@@ -278,8 +428,8 @@
 .rs-mon {
   background: var(--rs-bg-2);
   border: 1px solid var(--rs-line);
-  border-radius: 7px;
-  margin-bottom: 5px;
+  border-radius: var(--rs-r-card);
+  margin-bottom: var(--rs-s3);
   overflow: hidden;
 }
 /* "On the field" is an accent border; the 3px left edge says it again in a
@@ -299,8 +449,8 @@
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 6px;
-  padding: 5px 7px;
+  gap: var(--rs-s3);
+  padding: var(--rs-s3) var(--rs-s3);
   cursor: pointer;
   user-select: none;
   font: inherit;
@@ -318,32 +468,32 @@
 
 .rs-name {
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--rs-t-name);
   flex: 1 1 auto;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 /* --dim rather than --faint: .rs-lv also appears inside rows, on top of a bar. */
-.rs-lv { color: var(--rs-fg-dim); font-weight: 400; font-size: 10.5px; margin-left: 3px; }
+.rs-lv { color: var(--rs-fg-dim); font-weight: 400; font-size: var(--rs-t-sub); margin-left: var(--rs-s2); }
 
 .rs-chip {
-  font-size: 9.5px;
-  padding: 1px 5px;
-  border-radius: 999px;
+  font-size: var(--rs-t-sub);
+  padding: var(--rs-s1) var(--rs-s3);
+  border-radius: var(--rs-r-pill);
   background: var(--rs-bg-3);
   color: var(--rs-fg-dim);
   white-space: nowrap;
   flex: 0 0 auto;
 }
-.rs-chip.rs-chip-known { background: rgba(74, 222, 128, .16); color: var(--rs-known); }
-.rs-chip.rs-chip-tera { background: rgba(110, 168, 254, .18); color: var(--rs-accent); }
-.rs-chip.rs-chip-status { background: rgba(251, 191, 36, .18); color: var(--rs-warn); text-transform: uppercase; }
+.rs-chip.rs-chip-known { background: color-mix(in srgb, var(--rs-known) 16%, transparent); color: var(--rs-known); }
+.rs-chip.rs-chip-tera { background: color-mix(in srgb, var(--rs-accent) 18%, transparent); color: var(--rs-accent); }
+.rs-chip.rs-chip-status { background: color-mix(in srgb, var(--rs-warn) 18%, transparent); color: var(--rs-warn); text-transform: uppercase; }
 .rs-chip.rs-chip-out {
   background: transparent;
   color: var(--rs-fg-dim);
   border: 1px dashed var(--rs-edge);
-  padding: 0 4px;
+  padding: 0 var(--rs-s2);
 }
 .rs-chip.rs-chip-owner {
   max-width: 84px;
@@ -372,19 +522,19 @@
     transparent 0 2px, var(--rs-bg-3) 2px 4px);
 }
 
-.rs-mon-body { padding: 6px 8px 8px; border-top: 1px solid var(--rs-line); }
+.rs-mon-body { padding: var(--rs-s3) var(--rs-s4) var(--rs-s4); border-top: 1px solid var(--rs-line); }
 .rs-mon:not(.rs-open) .rs-mon-body { display: none; }
 
 /* ---------------- sections ---------------- */
 
-.rs-sec { margin-top: 7px; }
+.rs-sec { margin-top: var(--rs-s3); }
 .rs-sec:first-child { margin-top: 0; }
 .rs-sec-t {
-  font-size: 9.5px;
+  font-size: var(--rs-t-sub);
   text-transform: uppercase;
   letter-spacing: .7px;
   color: var(--rs-fg-faint);
-  margin-bottom: 3px;
+  margin-bottom: var(--rs-s2);
   display: flex;
   justify-content: space-between;
 }
@@ -393,20 +543,20 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 5px;
-  border-radius: 3px;
-  margin-bottom: 1px;
+  gap: var(--rs-s3);
+  padding: var(--rs-s1) var(--rs-s3);
+  border-radius: var(--rs-r-row);
+  margin-bottom: var(--rs-s1);
   overflow: hidden;
 }
 .rs-row > .rs-fill {
   position: absolute;
   left: 0; top: 0; bottom: 0;
-  background: rgba(110, 168, 254, .16);
-  border-radius: 3px;
+  background: rgba(121, 131, 154, .20);
+  border-radius: var(--rs-r-row);
   z-index: 0;
 }
-.rs-row.rs-rev > .rs-fill { background: rgba(74, 222, 128, .2); }
+.rs-row.rs-rev > .rs-fill { background: color-mix(in srgb, var(--rs-known) 20%, transparent); }
 /* A .35 wash left this text at roughly 1.5:1. The row is still visibly
    demoted — dim text, a faded bar — but it stays readable. */
 .rs-row.rs-dead > .rs-fill { opacity: .4; }
@@ -420,32 +570,32 @@
 .rs-row-pct {
   flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
-  font-size: 10.5px;
+  font-size: var(--rs-t-sub);
   color: var(--rs-fg-dim);
 }
 .rs-row.rs-rev .rs-row-name { color: var(--rs-known); font-weight: 600; }
 .rs-row.rs-rev .rs-row-pct { color: var(--rs-known); }
-.rs-row.rs-sure .rs-row-pct { color: var(--rs-accent); }
+.rs-row.rs-sure .rs-row-pct { color: var(--rs-fg); font-weight: 600; }
 
 .rs-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
-  margin-top: 7px;
-  padding-top: 6px;
+  gap: var(--rs-s2) var(--rs-s4);
+  margin-top: var(--rs-s3);
+  padding-top: var(--rs-s3);
   border-top: 1px solid var(--rs-line);
   color: var(--rs-fg-dim);
-  font-size: 10.5px;
+  font-size: var(--rs-t-sub);
 }
 .rs-meta b { color: var(--rs-fg); font-weight: 600; }
 
 .rs-note {
-  margin-top: 6px;
-  padding: 4px 6px;
+  margin-top: var(--rs-s3);
+  padding: var(--rs-s2) var(--rs-s3);
   border-left: 2px solid var(--rs-warn);
-  background: rgba(251, 191, 36, .08);
+  background: color-mix(in srgb, var(--rs-warn) 8%, transparent);
   color: var(--rs-warn);
-  font-size: 10.5px;
+  font-size: var(--rs-t-sub);
   border-radius: 0 3px 3px 0;
 }
 
@@ -466,34 +616,34 @@
   z-index: 5;
   background: var(--rs-bg-3);
   border: 1px solid var(--rs-line);
-  border-radius: 6px;
-  padding: 6px 8px;
+  border-radius: var(--rs-r-card);
+  padding: var(--rs-s3) var(--rs-s4);
   box-shadow: 0 6px 18px rgba(0, 0, 0, .4);
   pointer-events: none;
 }
 #rs-panel.rs-light #rs-tip { box-shadow: 0 6px 18px rgba(20, 30, 50, .16); }
 
-.rs-tip-t { font-weight: 650; font-size: 11.5px; color: var(--rs-fg); }
+.rs-tip-t { font-weight: 650; font-size: var(--rs-t-body); color: var(--rs-fg); }
 .rs-tip-m {
-  font-size: 10px;
+  font-size: var(--rs-t-sub);
   color: var(--rs-accent);
-  margin-top: 1px;
+  margin-top: var(--rs-s1);
   font-variant-numeric: tabular-nums;
 }
-.rs-tip-d { font-size: 11px; color: var(--rs-fg-dim); margin-top: 3px; line-height: 1.4; }
+.rs-tip-d { font-size: var(--rs-t-body); color: var(--rs-fg-dim); margin-top: var(--rs-s2); line-height: 1.4; }
 
 /* ---------------- footer ---------------- */
 
 #rs-foot {
   flex: 0 0 auto;
-  padding: 4px 8px;
+  padding: var(--rs-s2) var(--rs-s4);
   border-top: 1px solid var(--rs-line);
   background: var(--rs-bg-2);
   color: var(--rs-fg-faint);
-  font-size: 9.5px;
+  font-size: var(--rs-t-sub);
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--rs-s4);
 }
 #rs-foot a { color: var(--rs-fg-dim); text-decoration: none; }
 #rs-foot a:hover { color: var(--rs-accent); text-decoration: underline; }
@@ -501,38 +651,38 @@
 /* ---------------- speed verdict ---------------- */
 
 .rs-speed {
-  padding: 5px 7px 6px;
-  margin-bottom: 7px;
+  padding: var(--rs-s3) var(--rs-s3) var(--rs-s3);
+  margin-bottom: var(--rs-s3);
   background: var(--rs-bg-2);
   border: 1px solid var(--rs-line);
-  border-radius: 6px;
+  border-radius: var(--rs-r-card);
 }
 .rs-speed-v {
   font-weight: 650;
-  font-size: 11.5px;
+  font-size: var(--rs-t-body);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--rs-s3);
 }
 .rs-speed-v.rs-good { color: var(--rs-known); }
 .rs-speed-v.rs-bad { color: var(--rs-danger); }
 .rs-speed-v.rs-warn { color: var(--rs-warn); }
 .rs-speed-n {
-  margin-top: 2px;
-  font-size: 10.5px;
+  margin-top: var(--rs-s1);
+  font-size: var(--rs-t-sub);
   color: var(--rs-fg-faint);
   font-variant-numeric: tabular-nums;
 }
-.rs-speed-n b { color: var(--rs-fg); font-size: 11.5px; }
-.rs-speed-s { margin-top: 3px; font-size: 10px; color: var(--rs-warn); }
+.rs-speed-n b { color: var(--rs-fg); font-size: var(--rs-t-body); }
+.rs-speed-s { margin-top: var(--rs-s2); font-size: var(--rs-t-sub); color: var(--rs-warn); }
 
 /* ---------------- switch advisor ---------------- */
 
-.rs-fill.rs-fill-ko { background: rgba(248, 113, 113, .42); }
-.rs-spd-mark { flex: 0 0 auto; font-size: 9px; color: var(--rs-fg-dim); }
+.rs-fill.rs-fill-ko { background: color-mix(in srgb, var(--rs-danger) 42%, transparent); }
+.rs-spd-mark { flex: 0 0 auto; font-size: var(--rs-t-sub); color: var(--rs-fg-dim); }
 .rs-swing {
   flex: 0 0 auto;
-  font-size: 10px;
+  font-size: var(--rs-t-sub);
   color: var(--rs-warn);
   cursor: help;
   font-weight: 700;
@@ -543,9 +693,9 @@
 .rs-cols {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 5px 2px;
-  font-size: 9px;
+  gap: var(--rs-s3);
+  padding: 0 var(--rs-s3) var(--rs-s1);
+  font-size: var(--rs-t-sub);
   letter-spacing: .3px;
   color: var(--rs-fg-faint);
   text-transform: uppercase;
@@ -555,11 +705,11 @@
 .rs-col-prob { flex: 0 0 auto; min-width: 40px; text-align: right; }
 
 .rs-verdict {
-  font-size: 11px;
+  font-size: var(--rs-t-body);
   font-weight: 600;
-  padding: 3px 6px;
-  margin-bottom: 4px;
-  border-radius: 4px;
+  padding: var(--rs-s2) var(--rs-s3);
+  margin-bottom: var(--rs-s2);
+  border-radius: var(--rs-r-row);
   border-left: 3px solid var(--rs-fg-faint);
   background: var(--rs-bg-2);
   color: var(--rs-fg-dim);
@@ -570,29 +720,29 @@
 .rs-dmg-prob.rs-dmg-ko { color: var(--rs-accent); font-weight: 600; }
 .rs-dmg-prob.rs-ko-yes { color: var(--rs-danger); font-weight: 700; }
 .rs-dmg-prob.rs-ko-no { color: var(--rs-known); }
-.rs-assumes > div { margin-top: 3px; }
+.rs-assumes > div { margin-top: var(--rs-s2); }
 
 /* ---------------- progressive disclosure ---------------- */
 
 .rs-more {
   all: unset;
   display: block;
-  margin-top: 3px;
-  padding: 2px 5px;
+  margin-top: var(--rs-s2);
+  padding: var(--rs-s1) var(--rs-s3);
   cursor: pointer;
-  font-size: 10px;
+  font-size: var(--rs-t-sub);
   color: var(--rs-fg-faint);
-  border-radius: 3px;
+  border-radius: var(--rs-r-row);
 }
 .rs-more:hover { color: var(--rs-accent); background: var(--rs-bg-3); }
 
 /* The middots were --rs-line: about 1.4:1, i.e. text you cannot read. */
-.rs-meta .rs-sep { color: var(--rs-fg-faint); margin: 0 1px; }
+.rs-meta .rs-sep { color: var(--rs-fg-faint); margin: 0 var(--rs-s1); }
 /* The separator belongs to the fact that follows it, so it wraps with that
    fact instead of stranding a middot at the end of a line. */
 .rs-meta .rs-fact:not(:first-child)::before {
   content: '\00b7';
-  margin-right: 8px;
+  margin-right: var(--rs-s4);
   color: var(--rs-fg-faint);
 }
 .rs-fact.rs-fact-seen { color: var(--rs-known); }
@@ -604,9 +754,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 5px;
-  margin-top: 5px;
-  font-size: 10.5px;
+  gap: 0 var(--rs-s3);
+  margin-top: var(--rs-s3);
+  font-size: var(--rs-t-sub);
   color: var(--rs-fg-dim);
   font-variant-numeric: tabular-nums;
 }
@@ -615,7 +765,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: .04em;
-  font-size: 9px;
+  font-size: var(--rs-t-sub);
   min-width: 36px;
 }
 .rs-line .rs-sep { color: var(--rs-fg-faint); }
@@ -624,17 +774,17 @@
 .rs-opt.rs-has-tip { cursor: help; text-decoration: underline dotted; text-underline-offset: 2px; }
 
 /* Doubles pairing picker — which of the up-to-four matchups is on screen. */
-.rs-pairs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.rs-pairs { display: flex; flex-wrap: wrap; gap: var(--rs-s2); margin-bottom: var(--rs-s3); }
 .rs-pair {
   all: unset;
   box-sizing: border-box;
-  padding: 3px 7px;
+  padding: var(--rs-s2) var(--rs-s3);
   /* --edge, not --line: this is the visible boundary of a control, so WCAG
      1.4.11 wants 3:1 against the surface behind it. */
   border: 1px solid var(--rs-edge);
-  border-radius: 4px;
+  border-radius: var(--rs-r-row);
   cursor: pointer;
-  font-size: 10px;
+  font-size: var(--rs-t-sub);
   color: var(--rs-fg-dim);
   background: var(--rs-bg-2);
 }
@@ -643,19 +793,19 @@
   color: var(--rs-accent);
   border-color: var(--rs-accent);
   border-width: 2px;
-  padding: 2px 6px;
+  padding: var(--rs-s1) var(--rs-s3);
   background: var(--rs-bg-3);
   font-weight: 700;
 }
 
 /* A Choice lock is a hard constraint, so it sits above the move list. */
 .rs-lock {
-  margin: 6px 0 2px;
-  padding: 3px 6px;
+  margin: var(--rs-s3) 0 var(--rs-s1);
+  padding: var(--rs-s2) var(--rs-s3);
   border-left: 2px solid var(--rs-accent);
   background: var(--rs-bg-3);
   color: var(--rs-fg);
-  font-size: 10.5px;
+  font-size: var(--rs-t-sub);
   border-radius: 0 3px 3px 0;
 }
 
@@ -669,7 +819,7 @@
 
 /* A slot that gets knocked out: red bar, red word — plus a hatched bar and a
    solid inset edge, neither of which depends on seeing the red. */
-.rs-row[data-state="ko"] { box-shadow: inset 2px 0 0 var(--rs-danger); padding-left: 8px; }
+.rs-row[data-state="ko"] { box-shadow: inset 2px 0 0 var(--rs-danger); padding-left: var(--rs-s4); }
 .rs-fill.rs-fill-ko {
   background-image: repeating-linear-gradient(135deg,
     transparent 0 4px, var(--rs-bg-2) 4px 7px);
@@ -699,12 +849,52 @@
    the case where a priority move means you are not. */
 #rs-panel .rs-prio {
   flex: 0 0 auto;
-  margin-left: 2px;
-  padding: 0 4px;
-  border-radius: 3px;
+  margin-left: var(--rs-s1);
+  padding: 0 var(--rs-s2);
+  border-radius: var(--rs-r-row);
   background: var(--rs-bg-3);
   color: var(--rs-accent);
-  font-size: 10px;
+  font-size: var(--rs-t-sub);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+
+/* ---------------------------------------------------------------------------
+   Motion. Two, both carrying information.
+
+   content.js rebuilds #rs-body only when the render key changes, so these fire
+   on a real update and never on a quiet poll. That is the whole reason they are
+   worth having: the panel moving means the model learned something, and a
+   player glancing sideways mid-turn catches it without reading.
+
+   Nothing here moves a control, and nothing loops. Anything that drew the eye
+   on a timer would be a cost, not a feature, in a window where a clock is
+   already running.
+   --------------------------------------------------------------------------- */
+@keyframes rs-grow {
+  from { transform: scaleX(0); }
+  to   { transform: none; }
+}
+/* The bars, and ONLY the bars. An earlier version faded every child of
+   #rs-body in, which looked fine and measured terribly: test/a11y.test.js
+   caught text at 1.00:1 because elements spend the animation partly
+   transparent, and #rs-body rebuilds on every data change. In a panel you
+   glance at mid-turn, 180ms of washed-out text per update is a real cost paid
+   constantly for a flourish seen once. A bar growing from its left edge says
+   the same thing — the numbers moved — and touches no text at all. */
+.rs-row > .rs-fill {
+  transform-origin: left center;
+  animation: rs-grow 240ms cubic-bezier(.4, 0, .2, 1);
+}
+
+@keyframes rs-arrive {
+  from { opacity: 0; transform: translateY(-6px) scale(.995); }
+  to   { opacity: 1; transform: none; }
+}
+/* Once, at mount. The panel appearing is an event; the panel updating is not. */
+#rs-panel { animation: rs-arrive 220ms cubic-bezier(.4, 0, .2, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .rs-row > .rs-fill, #rs-panel { animation: none; }
 }

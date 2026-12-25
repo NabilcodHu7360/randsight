@@ -40,7 +40,26 @@ const AA_UI = 3;
 const HELPERS = `
 window.__a11y = (function () {
   function parse(s) {
-    var m = String(s).match(/[-\\d.]+/g);
+    s = String(s).trim();
+    // Hex first. getComputedStyle returns rgb() for real properties but hands
+    // back custom properties verbatim, so --rs-edge arrives as '#6f7889'. The
+    // numeric scan below reads that as ['6','7889'] -> NaN, and because
+    // NaN < 3 is false every custom-property contrast check passed without
+    // measuring anything. Worse, a value whose letters happen to fall right
+    // ('#1f1a14' -> [1,1,14]) parses as a real but meaningless colour.
+    var h = s.match(/^#([0-9a-f]{3,8})$/i);
+    if (h) {
+      var d = h[1];
+      if (d.length === 3 || d.length === 4) {
+        d = d.split('').map(function (c) { return c + c; }).join('');
+      }
+      var n = [];
+      for (var i = 0; i + 1 < d.length && n.length < 4; i += 2) {
+        n.push(parseInt(d.substr(i, 2), 16));
+      }
+      return [n[0], n[1], n[2], n.length > 3 ? n[3] / 255 : 1];
+    }
+    var m = s.match(/[-\\d.]+/g);
     if (!m) return [0, 0, 0, 0];
     return [+m[0], +m[1], +m[2], m.length > 3 ? +m[3] : 1];
   }
@@ -202,7 +221,7 @@ window.__a11y = (function () {
         bodyRole: body.getAttribute('role'),
         labelledBy: body.getAttribute('aria-labelledby'),
         labelText: (document.getElementById(body.getAttribute('aria-labelledby')) || {}).textContent,
-        themePressed: document.querySelectorAll('#rs-head .rs-btn')[0].getAttribute('aria-pressed'),
+        themeName: document.querySelectorAll('#rs-head .rs-btn')[0].getAttribute('aria-label'),
         collapseExpanded: document.querySelectorAll('#rs-head .rs-btn')[1].getAttribute('aria-expanded'),
         headsAreButtons: [...document.querySelectorAll('.rs-mon-head')].every(h => h.tagName === 'BUTTON'),
         headsExpanded: [...document.querySelectorAll('.rs-mon-head')]
@@ -222,8 +241,12 @@ window.__a11y = (function () {
     ok(s.bodyRole === 'tabpanel' && s.labelText === 'Sets',
       `the body is a tabpanel labelled by its tab ("${s.labelText}")`);
     ok(s.tabs.every(t => t.controls === 'rs-body'), 'every tab points at the panel it controls');
-    ok(s.themePressed === 'false' && s.collapseExpanded === 'true',
-      'theme button is a toggle (aria-pressed) and collapse reports aria-expanded');
+    // Not aria-pressed: the button cycles five themes, and aria-pressed can
+    // only say on or off. A cycling control carries the current value in its
+    // accessible name instead, so a screen reader announces where you landed.
+    ok(/^Theme: \w+/.test(s.themeName || ''),
+      `theme button names the theme it is on ("${s.themeName}")`);
+    ok(s.collapseExpanded === 'true', 'collapse reports aria-expanded');
     ok(s.headsAreButtons, 'Pokemon card headers are real buttons, not divs with click handlers');
     ok(s.headsExpanded, 'each card header reports aria-expanded matching whether it is open');
   }
@@ -566,21 +589,52 @@ window.__a11y = (function () {
   }
 
   // -----------------------------------------------------------------
-  console.log('\n[8] Contrast of the rendered text, both themes, every tab');
+  // Every theme the ◐ button can reach, not just two. Five palettes shipped
+  // means five chances to put unreadable text in front of someone, and the
+  // only cheap defence is measuring all of them the way a user reaches them.
+  // 'match' deliberately has no palette of its own -- it resolves to whatever
+  // Showdown is set to -- so themes are identified by the id the panel records,
+  // not by sniffing classes.
+  const THEMES = ['match', 'dark', 'slate', 'ember', 'orchid', 'light', 'paper'];
+  const LIGHT_THEMES = ['light', 'paper'];
+  async function selectTheme(page, name) {
+    for (let i = 0; i <= THEMES.length; i++) {
+      const at = await page.evaluate(() =>
+        document.getElementById('rs-panel').getAttribute('data-rs-theme'));
+      if (at === name) return true;
+      await page.evaluate(() => document.querySelectorAll('#rs-head .rs-btn')[0].click());
+      await page.waitForTimeout(90);
+    }
+    return false;
+  }
+
+  console.log('\n[8] Contrast of the rendered text, every theme, every tab');
   {
     const worstPerTheme = {};
-    for (const light of [false, true]) {
-      await page.evaluate(on => {
-        const p = document.getElementById('rs-panel');
-        if (p.classList.contains('rs-light') !== on) {
-          // the ◐ button, exactly as a user would flip it
-          document.querySelectorAll('#rs-head .rs-btn')[0].click();
-        }
-      }, light);
+    const paletteSeen = new Map();
+    for (const theme of THEMES) {
+      const light = LIGHT_THEMES.includes(theme);
+      ok(await selectTheme(page, theme), `${theme} theme reachable via the ◐ button`);
+      // The panel records its theme in an attribute, which is a claim, not a
+      // fact: a theme whose CSS block never landed still sets the attribute and
+      // silently renders the previous palette. Orchid shipped that way for one
+      // commit and this suite passed it. Fingerprint the tokens instead.
+      const fp = await page.evaluate(() => {
+        const cs = getComputedStyle(document.getElementById('rs-panel'));
+        return ['--rs-bg', '--rs-bg-2', '--rs-accent', '--rs-fg']
+          .map(k => cs.getPropertyValue(k).trim()).join('|');
+      });
+      // 'match' is exempt: it has no palette of its own by design, it borrows
+      // the host's, so in this harness (a light host) it is meant to be a
+      // twin of 'light'. Every other theme must be distinguishable.
+      if (theme !== 'match') {
+        const clash = paletteSeen.get(fp);
+        ok(!clash || clash === 'match', clash === 'match'
+          ? `${theme} has its own palette, and is what 'match' resolved to here`
+          : `${theme} has a palette of its own` + (clash ? ` -- clashes with ${clash}` : ''));
+      }
+      paletteSeen.set(fp, theme);
       await page.waitForTimeout(150);
-      const themeOn = await page.evaluate(() =>
-        document.getElementById('rs-panel').classList.contains('rs-light'));
-      ok(themeOn === light, `${light ? 'light' : 'dark'} theme applied via the ◐ button`);
 
       let bad = [], worst = { ratio: 99 }, counted = 0, faded = [];
       for (const tab of ['Sets', 'Damage', 'Switch']) {
@@ -602,7 +656,6 @@ window.__a11y = (function () {
           if (r.opacity < 0.999) faded.push(Object.assign({ tab }, r));
         });
       }
-      const theme = light ? 'light' : 'dark';
       worstPerTheme[theme] = worst;
       ok(bad.length === 0,
         `${theme}: all ${counted} runs of visible text meet AA` +
@@ -614,19 +667,20 @@ window.__a11y = (function () {
       console.log(`        ${theme} worst: ${worst.sel} "${worst.text}" ` +
         `${worst.ratio.toFixed(2)}:1 at ${worst.size}px (${worst.tab})`);
     }
-    ok(worstPerTheme.dark.ratio >= AA_TEXT && worstPerTheme.light.ratio >= AA_TEXT,
-      `worst case anywhere: dark ${worstPerTheme.dark.ratio.toFixed(2)}:1, ` +
-      `light ${worstPerTheme.light.ratio.toFixed(2)}:1 (AA needs ${AA_TEXT})`);
+    // The floor is the WORST theme, not an average: a palette nobody checked
+    // is exactly the one that ships unreadable.
+    const floor = Object.entries(worstPerTheme)
+      .reduce((a, [k, v]) => (v.ratio < a.ratio ? { name: k, ratio: v.ratio } : a),
+              { name: '-', ratio: 99 });
+    ok(floor.ratio >= AA_TEXT,
+      `worst case across all ${Object.keys(worstPerTheme).length} themes: ` +
+      `${floor.name} at ${floor.ratio.toFixed(2)}:1 (AA needs ${AA_TEXT})`);
 
     // Non-text contrast (WCAG 1.4.11): the marks that identify state without
     // any text next to them have their own 3:1 floor.
-    for (const light of [false, true]) {
-      await page.evaluate(on => {
-        const p = document.getElementById('rs-panel');
-        if (p.classList.contains('rs-light') !== on) {
-          document.querySelectorAll('#rs-head .rs-btn')[0].click();
-        }
-      }, light);
+    for (const theme of THEMES) {
+      const light = LIGHT_THEMES.includes(theme);
+      await selectTheme(page, theme);
       await page.evaluate(() => window.__harness.showTab('Sets'));
       await page.waitForTimeout(350);
       await page.evaluate(() => window.__harness.openAll());
@@ -667,8 +721,12 @@ window.__a11y = (function () {
         return out;
       });
       const weak = edges.filter(e => e.ratio + 0.005 < AA_UI);
+      if (process.env.RS_EDGE_DUMP) {
+        console.log('        ' + theme + ': ' +
+          edges.map(e => e.sel + '=' + e.ratio.toFixed(2)).join('  '));
+      }
       ok(edges.length >= 6 && weak.length === 0,
-        `${light ? 'light' : 'dark'}: ${edges.length} non-text boundaries meet the 3:1 minimum` +
+        `${theme}: ${edges.length} non-text boundaries meet the 3:1 minimum` +
         (weak.length ? ` -> ${weak[0].sel} at ${weak[0].ratio.toFixed(2)}:1` : ''));
     }
   }
@@ -708,6 +766,37 @@ window.__a11y = (function () {
     ok(hcEdges.cardBorder >= AA_UI,
       `prefers-contrast: more promotes the hairlines to a real edge (${hcEdges.cardBorder.toFixed(2)}:1)`);
     await rm.close(); await hc.close();
+  }
+
+  console.log('\n[9b] The default theme follows the Showdown client');
+  {
+    await selectTheme(page, 'match');
+    const seen = [];
+    for (const dark of [true, false, true]) {
+      await page.evaluate(d => {
+        // exactly what the client does: client.js toggles `dark` on <html>
+        document.documentElement.classList.toggle('dark', d);
+      }, dark);
+      await page.waitForTimeout(120);
+      seen.push(await page.evaluate(() => {
+        const p = document.getElementById('rs-panel');
+        return { light: p.classList.contains('rs-light'), id: p.getAttribute('data-rs-theme') };
+      }));
+    }
+    ok(seen.every(s => s.id === 'match'), 'the panel stays on Match while the host flips');
+    ok(seen[0].light === false && seen[1].light === true && seen[2].light === false,
+      `it follows the host both ways (dark->${!seen[0].light} light->${seen[1].light} dark->${!seen[2].light})`);
+
+    // and an explicit choice must NOT be dragged around by the host
+    await selectTheme(page, 'ember');
+    await page.evaluate(() => document.documentElement.classList.toggle('dark', false));
+    await page.waitForTimeout(120);
+    const stuck = await page.evaluate(() => {
+      const p = document.getElementById('rs-panel');
+      return p.classList.contains('rs-theme-ember') && !p.classList.contains('rs-light');
+    });
+    ok(stuck, 'an explicitly chosen theme ignores the host');
+    await page.evaluate(() => document.documentElement.classList.remove('dark'));
   }
 
   console.log('\n[10] No script errors');
