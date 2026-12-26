@@ -457,6 +457,14 @@
         gender: 'N', fainted: false, moves: [], item: '', ability: '', terastallized: '',
         status: '', hp: 100, maxhp: 100, active: false, order: Object.keys(r.mons).length,
         boosts: {}, slot: '',
+        // A Pokemon's types are not always the dex's: Protean, Libero, Soak and
+        // Forest's Curse all rewrite them mid-battle, and nothing was reading
+        // the line that says so. Null means "ask the dex".
+        typeOverride: null,
+        // Transform/Imposter copies the target's species wholesale. Ditto's own
+        // base 48s are what the panel showed instead, which reads as a free win
+        // against what is actually a mirror of your own active.
+        transformed: '',
         moveUses: {}, lastMove: '', movesSinceSwitch: 0
       };
     }
@@ -703,14 +711,55 @@
             // rest of the battle.
             other.movesSinceSwitch = 0;
             other.boosts = {};
+            other.typeOverride = null;
+            other.transformed = '';
           });
           m.active = true;
           m.slot = id.slot || m.slot;
           m.movesSinceSwitch = 0;
           m.boosts = {};
+          // Switching out reverts a rewritten type line and ends a transform.
+          m.typeOverride = null;
+          m.transformed = '';
         }
         protoDirty = true;
         return;
+      /* |-start|p1a: Greninja|typechange|Poison|[from] ability: Protean
+         |-start|p1a: X|typeadd|Grass|[from] move: Forest's Curse
+         Several types arrive slash-joined. -start carries plenty of other
+         effects (Encore, Substitute, ...) which are not ours to read here. */
+      case '-start':
+        r = room(roomid); id = parseIdent(p[2]);
+        if (!id) return;
+        var eff = String(p[3] || '');
+        if (eff === 'typechange' || eff === 'typeadd') {
+          m = mon(r, id.side, id.nick);
+          var tl = String(p[4] || '').split('/')
+            .map(function (x) { return x.trim(); })
+            .filter(Boolean);
+          if (tl.length) {
+            m.typeOverride = eff === 'typeadd'
+              ? (m.typeOverride || []).concat(tl)
+              : tl;
+            protoDirty = true;
+          }
+        }
+        return;
+
+      /* |-transform|p2a: Ditto|p1a: Flygon|[from] ability: Imposter
+         The copy takes the target's species, stats and types; only its own HP
+         and level stay its own. */
+      case '-transform':
+        r = room(roomid); id = parseIdent(p[2]);
+        var src = parseIdent(p[3]);
+        if (!id || !src) return;
+        m = mon(r, id.side, id.nick);
+        var into = mon(r, src.side, src.nick);
+        m.transformed = into.species || src.nick || '';
+        m.typeOverride = into.typeOverride ? into.typeOverride.slice() : null;
+        protoDirty = true;
+        return;
+
       case 'move':
         r = room(roomid); id = parseIdent(p[2]);
         if (!id) return;
@@ -924,7 +973,9 @@
             itemLost: !!m.itemLost, ability: m.ability,
             terastallized: m.terastallized,
             boosts: Object.assign({}, m.boosts), active: m.active,
-            baseSpe: null, types: null,
+            baseSpe: null,
+            types: m.typeOverride ? m.typeOverride.slice() : null,
+            transformed: m.transformed || '',
             moveUses: uses, lastMove: m.lastMove || '',
             movesSinceSwitch: m.movesSinceSwitch || 0
           });

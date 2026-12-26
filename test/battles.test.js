@@ -336,6 +336,64 @@ const server = http.createServer((req, res) => {
   ok(realMisses.length === 0,
     `every script and data file the harness asked for loaded${realMisses.length ? ' -> ' + realMisses[0] : ''}`);
 
+  /* Mid-battle identity changes.
+     The loop above snapshots at the END of each battle, by which point a
+     transform has been undone by switching out and a rewritten type line has
+     reverted -- so neither could ever have been caught there. These replay only
+     as far as the frame that carries the event.
+
+     Both were unparsed until now. The transform was the costly one: Ditto was
+     shown with its own base stats, so a copy of your own active read 117 Attack
+     where the real figure was 196, and Normal where it was Ground/Dragon. */
+  {
+    const page2 = await browser.newPage();
+    await page2.goto(`http://127.0.0.1:${PORT}/battle-harness.html`);
+    await page2.waitForTimeout(200);
+
+    async function replayUntil(b, re) {
+      const roomid = 'battle-probe-' + Math.random().toString(36).slice(2, 8);
+      const frames = framesFor(b.log, roomid);
+      let upto = frames.length;
+      for (let i = 0; i < frames.length; i++) { if (re.test(frames[i])) { upto = i + 1; break; } }
+      for (let i = 0; i < upto; i++) await page2.evaluate(f => window.__push(f), sockFrame(frames[i]));
+      await page2.waitForTimeout(150);
+      const payload = await page2.evaluate(() => window.__snap());
+      const room = (payload || []).find(x => x.roomid === roomid) || {};
+      const all = []
+        .concat(((room.near || {}).pokemon) || [])
+        .concat(((room.far || {}).pokemon) || []);
+      return all;
+    }
+
+    const withType = fixture.battles.find(b => /typechange/.test(b.log));
+    ok(!!withType, 'the corpus contains a real typechange to check against');
+    if (withType) {
+      const line = /\|-start\|[^|]+\|typechange\|([^|\n]+)/.exec(withType.log);
+      const want = String(line[1]).split('/').map(x => x.trim()).filter(Boolean);
+      const mons = await replayUntil(withType, /typechange/);
+      const changed = mons.filter(m => m.types && m.types.length);
+      ok(changed.length > 0 && JSON.stringify(changed[0].types) === JSON.stringify(want),
+        'a rewritten type line is carried through: ' +
+        (changed.length ? changed[0].species + ' -> ' + JSON.stringify(changed[0].types) +
+          ' (protocol said ' + JSON.stringify(want) + ')'
+          : 'nothing reported changed types, so Protean/Libero/Soak go unseen'));
+    }
+
+    const withTf = fixture.battles.find(b => /\|-transform\|/.test(b.log));
+    ok(!!withTf, 'the corpus contains a real transform to check against');
+    if (withTf) {
+      const line = /\|-transform\|([^|]+)\|([^|\n]+)/.exec(withTf.log);
+      const intoNick = String(line[2]).replace(/^p[12][ab]: /, '').trim();
+      const mons = await replayUntil(withTf, /\|-transform\|/);
+      const copier = mons.filter(m => m.transformed);
+      ok(copier.length > 0 && new RegExp(intoNick, 'i').test(copier[0].transformed),
+        'a transform names what was copied: ' +
+        (copier.length ? copier[0].species + ' as ' + copier[0].transformed
+          : 'nothing reported a transform, so Ditto keeps reading as base 48s'));
+    }
+    await page2.close();
+  }
+
   await browser.close();
   server.close();
   console.log('\n' + (failures ? `${failures} FAILURE(S)` : 'all checks passed'));

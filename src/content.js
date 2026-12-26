@@ -717,19 +717,55 @@
       decorate('abilities', myAbil, wantC);
       requestDescs(wantC);
 
+      /* What a Pokemon IS right now, which is not always what the dex says.
+         Three things can move it, in this order of authority:
+           - Terastallizing replaces the type line outright.
+           - Protean, Libero, Soak and Forest's Curse rewrite it; the reader
+             now carries the result as `types`.
+           - Transform/Imposter swaps the whole species. Ditto keeps its own
+             level and HP and takes everything else, so the stats have to be
+             built from the copied species or Ditto reads as base 48s -- a
+             free win against what is really a mirror of your own active.
+         Resolved in one place so your side and theirs cannot drift apart,
+         which is how your own tera came to be ignored while theirs was not. */
+      function effective(p) {
+        var raw = p.raw || p;
+        var tera = raw.terastallized || p.terastallized || '';
+        var asSpecies = raw.transformed || p.transformed || p.species;
+        var types = tera ? [tera]
+          : (raw.types && raw.types.length ? raw.types.slice()
+            : globalThis.RSDamage.typesOf(gen, asSpecies));
+        return {
+          species: p.species,
+          // Name the copy for what it is: "Ditto" alone, over Flygon's stats,
+          // is the confusing half of the truth.
+          shown: (raw.transformed || p.transformed)
+            ? p.species + ' as ' + (raw.transformed || p.transformed)
+            : p.species,
+          asSpecies: asSpecies,
+          level: p.level,
+          types: types,
+          tera: tera,
+          transformed: (raw.transformed || p.transformed) || ''
+        };
+      }
+
+      var meE = effective(myA), themE = effective(foeA);
+
       compare = {
         mine: {
-          species: myA.species, level: myA.level,
-          stats: globalThis.RSDamage.statsOf(gen, myA.species, myA.level, myA.stats, myA.maxhp),
-          types: globalThis.RSDamage.typesOf(gen, myA.species),
+          species: meE.shown, level: meE.level,
+          stats: globalThis.RSDamage.statsOf(gen, meE.asSpecies, meE.level,
+            meE.transformed ? null : myA.stats, myA.maxhp),
+          types: meE.types, tera: meE.tera, transformed: meE.transformed,
           items: myItem, abilities: myAbil
         },
         theirs: {
-          species: foeA.species, level: foeA.level,
-          stats: globalThis.RSDamage.statsOf(gen, foeA.species, foeA.level, null),
-          types: globalThis.RSDamage.typesOf(gen, foeA.species, foeA.raw && foeA.raw.terastallized),
-          items: foeA.items || [], abilities: foeA.abilities || [],
-          tera: (foeA.raw && foeA.raw.terastallized) || ''
+          species: themE.shown, level: themE.level,
+          stats: globalThis.RSDamage.statsOf(gen, themE.asSpecies, themE.level, null,
+            themE.transformed ? foeA.maxhp : null),
+          types: themE.types, tera: themE.tera, transformed: themE.transformed,
+          items: foeA.items || [], abilities: foeA.abilities || []
         },
         speed: speedInfo
       };

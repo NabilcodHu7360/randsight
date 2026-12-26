@@ -1030,12 +1030,18 @@
       (c.theirs.level ? ' L' + c.theirs.level : '')));
     wrap.appendChild(head);
 
+    // Both sides can terastallize, and the label was only ever on theirs, so
+    // your own type line went stale the moment you used yours.
+    function typeLine(side) {
+      var t = (side.types || []).join(' / ');
+      if (side.tera) t += ' (Tera)';
+      else if (side.transformed) t += ' (copied)';
+      return t;
+    }
     var types = h('div', 'rs-cmp-head rs-cmp-types');
-    types.appendChild(h('span', null, (c.mine.types || []).join(' / ')));
+    types.appendChild(h('span', null, typeLine(c.mine)));
     types.appendChild(h('span', null, ''));
-    var tt = h('span', null, (c.theirs.types || []).join(' / ') +
-      (c.theirs.tera ? ' (Tera)' : ''));
-    types.appendChild(tt);
+    types.appendChild(h('span', null, typeLine(c.theirs)));
     wrap.appendChild(types);
 
     var mt = 0, tt2 = 0;
