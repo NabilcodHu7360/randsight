@@ -636,7 +636,7 @@ window.__a11y = (function () {
       paletteSeen.set(fp, theme);
       await page.waitForTimeout(150);
 
-      let bad = [], worst = { ratio: 99 }, counted = 0, faded = [];
+      let bad = [], worst = { ratio: 99 }, counted = 0, faded = [], cmp = 0;
       for (const tab of ['Sets', 'Damage', 'Switch']) {
         await page.evaluate(l => window.__harness.showTab(l), tab);
         await page.waitForTimeout(400);
@@ -654,9 +654,16 @@ window.__a11y = (function () {
           if (r.ratio + 0.005 < need) bad.push(Object.assign({ tab, need }, r));
           if (r.ratio < worst.ratio) worst = Object.assign({ tab }, r);
           if (r.opacity < 0.999) faded.push(Object.assign({ tab }, r));
+          if (r.sel.indexOf('rs-cmp') >= 0) cmp++;
         });
       }
       worstPerTheme[theme] = worst;
+      // This walker is generic, which is its strength and its trap: a view it
+      // never navigates to measures as clean as one that passes. Twice now a
+      // check here has gone green without looking at anything. So name the
+      // newest view and require that it was actually reached.
+      ok(cmp > 0, theme + ': the side-by-side comparison was reached and measured'
+        + ' (' + cmp + ' runs of text)');
       ok(bad.length === 0,
         `${theme}: all ${counted} runs of visible text meet AA` +
         (bad.length ? ` -> ${bad.length} fail, e.g. ${bad[0].sel} "${bad[0].text}" ` +

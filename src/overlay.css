@@ -1088,3 +1088,104 @@ button.rs-rost:hover { background: var(--rs-bg-3); }
 .rs-rost-out .rs-rost-n { color: var(--rs-fg-faint); }
 .rs-rost-out .rs-rost-name { text-decoration: line-through; color: var(--rs-fg-faint); }
 #rs-panel .rs-rost:focus-visible { outline: 2px solid var(--rs-focus); outline-offset: -2px; }
+
+/* ---------------- the matchup, side by side ----------------
+   Every stat and a total: a comparison that shows four of six sends the reader
+   off to find the rest. Mirrored, so each side reads outward from its own
+   column and the two figures for one stat sit together with the label between.
+
+   Bars scale against the PAIR, not an absolute ceiling. The question is which
+   of these two is bigger and by how much; 110 against 65 says nothing useful
+   plotted against a theoretical 255. */
+.rs-cmp { margin-bottom: var(--rs-s4); }
+
+.rs-cmp-head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  gap: var(--rs-s3);
+  padding-bottom: var(--rs-s2);
+}
+.rs-cmp-who { font-weight: 700; font-size: var(--rs-t-body); }
+.rs-cmp-them { text-align: right; }
+.rs-cmp-vs { color: var(--rs-fg-faint); font-size: var(--rs-t-sub); }
+.rs-cmp-types {
+  font-size: var(--rs-t-sub);
+  color: var(--rs-fg-faint);
+  padding-bottom: var(--rs-s3);
+  border-bottom: 1px solid var(--rs-line);
+  margin-bottom: var(--rs-s3);
+}
+.rs-cmp-types > span:last-child { text-align: right; }
+
+.rs-cmp-row {
+  display: grid;
+  grid-template-columns: 30px 1fr 52px 1fr 30px;
+  align-items: center;
+  gap: var(--rs-s2);
+  padding: var(--rs-s1) 0;
+}
+.rs-cmp-n {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--rs-fg-dim);
+  text-align: right;
+}
+.rs-cmp-row > .rs-cmp-n:last-child { text-align: left; }
+.rs-cmp-win { color: var(--rs-known); font-weight: 700; }
+.rs-cmp-k {
+  text-align: center;
+  font-size: var(--rs-t-sub);
+  color: var(--rs-fg-faint);
+  text-transform: uppercase;
+  letter-spacing: .03em;
+}
+.rs-cmp-bar {
+  position: relative;
+  display: block;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--rs-quant-bed);
+  overflow: hidden;
+}
+.rs-cmp-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: block;
+  background: var(--rs-quant);
+}
+/* Each side fills from its own edge, so the two bars grow apart from the
+   label rather than both running left to right. */
+.rs-cmp-l .rs-cmp-fill { right: 0; }
+.rs-cmp-r .rs-cmp-fill { left: 0; }
+.rs-cmp-fw { background: var(--rs-known); opacity: .8; }
+
+.rs-cmp-total { border-top: 1px solid var(--rs-line); margin-top: var(--rs-s2); padding-top: var(--rs-s2); }
+.rs-cmp-total .rs-cmp-bar { background: none; }
+
+.rs-cmp-kit {
+  margin-top: var(--rs-s3);
+  padding-top: var(--rs-s3);
+  border-top: 1px solid var(--rs-line);
+}
+.rs-cmp-kit-t {
+  font-size: var(--rs-t-sub);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--rs-fg-faint);
+  margin-bottom: var(--rs-s1);
+}
+.rs-cmp-fact { padding: var(--rs-s1) 0; line-height: 1.45; }
+.rs-cmp-fact-n { font-weight: 650; }
+.rs-cmp-fact-p {
+  margin-left: var(--rs-s2);
+  font-size: var(--rs-t-sub);
+  color: var(--rs-fg-faint);
+  font-variant-numeric: tabular-nums;
+}
+.rs-cmp-fact-d {
+  display: block;
+  font-size: var(--rs-t-sub);
+  color: var(--rs-fg-dim);
+}

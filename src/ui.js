@@ -1005,7 +1005,103 @@
     return roster;
   }
 
+  var STAT_ROWS = [['hp', 'HP'], ['atk', 'Atk'], ['def', 'Def'],
+    ['spa', 'Sp Atk'], ['spd', 'Sp Def'], ['spe', 'Speed']];
+
+  /* The matchup, side by side.
+     Every stat and a total, because a comparison that shows four of six makes
+     the reader go and find the rest. Mirrored, so each side reads outward from
+     its own column and the two numbers for one stat sit next to each other.
+     Bars are scaled against the PAIR, not an absolute ceiling: the question is
+     which of these two is bigger and by how much, and a 110-vs-65 gap says
+     nothing useful plotted against 255. */
+  function renderCompare(c) {
+    if (!c || !c.mine.stats || !c.theirs.stats) return;
+    var wrap = h('div', 'rs-cmp');
+
+    var head = h('div', 'rs-cmp-head');
+    head.appendChild(h('span', 'rs-cmp-who', c.mine.species +
+      (c.mine.level ? ' L' + c.mine.level : '')));
+    head.appendChild(h('span', 'rs-cmp-vs', 'vs'));
+    head.appendChild(h('span', 'rs-cmp-who rs-cmp-them', c.theirs.species +
+      (c.theirs.level ? ' L' + c.theirs.level : '')));
+    wrap.appendChild(head);
+
+    var types = h('div', 'rs-cmp-head rs-cmp-types');
+    types.appendChild(h('span', null, (c.mine.types || []).join(' / ')));
+    types.appendChild(h('span', null, ''));
+    var tt = h('span', null, (c.theirs.types || []).join(' / ') +
+      (c.theirs.tera ? ' (Tera)' : ''));
+    types.appendChild(tt);
+    wrap.appendChild(types);
+
+    var mt = 0, tt2 = 0;
+    STAT_ROWS.forEach(function (sr) {
+      var a = c.mine.stats[sr[0]] || 0, b = c.theirs.stats[sr[0]] || 0;
+      mt += a; tt2 += b;
+      var top = Math.max(a, b) || 1;
+      var row = h('div', 'rs-cmp-row');
+
+      var la = h('span', 'rs-cmp-n' + (a > b ? ' rs-cmp-win' : ''), String(a));
+      var lb = h('span', 'rs-cmp-bar rs-cmp-l');
+      lb.appendChild(bar('rs-cmp-fill' + (a > b ? ' rs-cmp-fw' : ''),
+        Math.round((a / top) * 100) + '%'));
+      var k = h('span', 'rs-cmp-k', sr[1]);
+      var rb = h('span', 'rs-cmp-bar rs-cmp-r');
+      rb.appendChild(bar('rs-cmp-fill' + (b > a ? ' rs-cmp-fw' : ''),
+        Math.round((b / top) * 100) + '%'));
+      var rn = h('span', 'rs-cmp-n' + (b > a ? ' rs-cmp-win' : ''), String(b));
+
+      row.appendChild(la); row.appendChild(lb); row.appendChild(k);
+      row.appendChild(rb); row.appendChild(rn);
+      row.setAttribute('aria-label', sr[1] + ': yours ' + a + ', theirs ' + b +
+        (a === b ? ', level' : (a > b ? ', yours higher' : ', theirs higher')));
+      wrap.appendChild(row);
+    });
+
+    var tot = h('div', 'rs-cmp-row rs-cmp-total');
+    tot.appendChild(h('span', 'rs-cmp-n' + (mt > tt2 ? ' rs-cmp-win' : ''), String(mt)));
+    tot.appendChild(h('span', 'rs-cmp-bar rs-cmp-l'));
+    tot.appendChild(h('span', 'rs-cmp-k', 'Total'));
+    tot.appendChild(h('span', 'rs-cmp-bar rs-cmp-r'));
+    tot.appendChild(h('span', 'rs-cmp-n' + (tt2 > mt ? ' rs-cmp-win' : ''), String(tt2)));
+    wrap.appendChild(tot);
+
+    // What each side's kit actually does. The names alone were already on the
+    // cards; the text is the part that changes a decision, and it was only
+    // ever reachable by hovering -- and never at all for your own Pokemon.
+    [['Yours', c.mine], ['Theirs', c.theirs]].forEach(function (pair) {
+      var side = pair[1];
+      var rows = (side.items || []).concat(side.abilities || [])
+        .filter(function (r) { return r && r.name; });
+      if (!rows.length) return;
+      var box = h('div', 'rs-cmp-kit' + (pair[0] === 'Theirs' ? ' rs-cmp-kit-them' : ''));
+      box.appendChild(h('div', 'rs-cmp-kit-t', pair[0]));
+      rows.forEach(function (r) {
+        var line = h('div', 'rs-cmp-fact');
+        var nm = h('span', 'rs-cmp-fact-n', r.name);
+        line.appendChild(nm);
+        // A certainty of 1 is not worth printing; a posterior is the whole
+        // point, and it is what a plain list of possible abilities cannot say.
+        if (!r.revealed && typeof r.prob === 'number' && r.prob < 1) {
+          line.appendChild(h('span', 'rs-cmp-fact-p', Math.round(r.prob * 100) + '%'));
+        }
+        if (r.info && r.info.short) {
+          line.appendChild(h('span', 'rs-cmp-fact-d', r.info.short));
+        }
+        box.appendChild(line);
+      });
+      wrap.appendChild(box);
+    });
+
+    body.appendChild(wrap);
+  }
+
   function renderSwitch(view) {
+    // Compare absorbs Switch: "who wins this matchup" and "who should come in"
+    // are the same decision at two depths, and splitting them meant checking
+    // two tabs to make one choice.
+    renderCompare(view.compare);
     var sw = view.switches;
     if (!sw || !sw.rows || !sw.rows.length) {
       var e = h('div', 'rs-empty');

@@ -135,6 +135,7 @@
    */
   function defensiveProfile(gen, species, teraType) {
     var L = lib();
+    gen = genOf(gen);
     if (!L || !gen || !species) return null;
     try {
       var types;
@@ -183,6 +184,47 @@
    * Every multi-hit move in the game was understated by roughly its hit count,
    * in the direction that says a lethal attack is survivable.
    */
+  /* Computed stats at the level this Pokemon is actually at. The server gives
+     us our own exactly; theirs are reconstructed from the Random Battle default
+     spread, which is what every other number in the panel already assumes. */
+  function statsOf(gen, species, level, known, maxHP) {
+    gen = genOf(gen) || gen;
+    var built = null;
+    try {
+      var p = makePokemon(gen, { species: species, level: level || 100 });
+      built = p.rawStats || p.stats || null;
+    } catch (e) { built = null; }
+    if (!known || typeof known.spe !== 'number') return built;
+    // The server sends the five battle stats and carries HP separately as
+    // maxhp, so a straight copy of `known` has no hp at all and the row read
+    // zero. Take HP from maxhp when we have it, else from the reconstruction.
+    var out = { atk: known.atk, def: known.def, spa: known.spa, spd: known.spd, spe: known.spe };
+    out.hp = (typeof known.hp === 'number' && known.hp) ||
+      (typeof maxHP === 'number' && maxHP) || (built && built.hp) || 0;
+    return out;
+  }
+
+  /* `gen` may arrive as a Generation object or as a plain number: content.js
+     holds the number (room.gen) while matchup() holds the object. Resolving
+     here rather than at every call site, because passing the number made
+     gen.species undefined, which threw and silently returned null -- the
+     comparison showed no types at all for your own Pokemon. */
+  function genOf(gen) {
+    if (gen && gen.species) return gen;
+    var L = lib();
+    try { return L.Generations.get(gen || 9); } catch (e) { return null; }
+  }
+
+  function typesOf(gen, species, teraType) {
+    if (teraType) return [teraType];
+    gen = genOf(gen);
+    if (!gen) return null;
+    try {
+      var sp = gen.species.get(String(calcSpecies(species)).toLowerCase().replace(/[^a-z0-9]/g, ''));
+      return (sp && sp.types) ? sp.types.slice() : null;
+    } catch (e) { return null; }
+  }
+
   function pctOf(dmgArray, maxHP) {
     var lo = 0, hi = 0;
     if (Array.isArray(dmgArray) && Array.isArray(dmgArray[0])) {
@@ -711,6 +753,8 @@
     calcMove: calcMove,
     movePriority: movePriority,
     defensiveProfile: defensiveProfile,
+    statsOf: statsOf,
+    typesOf: typesOf,
     bestPriorityMove: bestPriorityMove,
     makePokemon: makePokemon,
     setCosmeticFormes: setCosmeticFormes,

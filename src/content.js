@@ -698,12 +698,49 @@
       });
     }
 
+    // ---- the matchup, side by side ---------------------------------
+    // PS Helper shows every base stat and every ability a species can have.
+    // Randsight can do better on the second half: it knows the posterior, so
+    // each ability carries how likely it is rather than being an undifferentiated
+    // list. Computed stats rather than base ones, because Random Battles level-
+    // balance -- a base-108 attacker at L77 and a base-80 one at L88 compare
+    // very differently from their base rows.
+    var compare = null;
+    if (mine.length && foes.length && globalThis.RSDamage && globalThis.RSDamage.ready()) {
+      var myA = mine[0], foeA = foes[0];
+      var wantC = { items: [], abilities: [], moves: [] };
+      var myItem = myA.item ? [{ name: myA.item, prob: 1, revealed: true }] : [];
+      var myAbil = myA.ability ? [{ name: myA.ability, prob: 1, revealed: true }] : [];
+      // Your own set was never decorated: the panel only ever asked the page
+      // what the OPPONENT's item and ability do.
+      decorate('items', myItem, wantC);
+      decorate('abilities', myAbil, wantC);
+      requestDescs(wantC);
+
+      compare = {
+        mine: {
+          species: myA.species, level: myA.level,
+          stats: globalThis.RSDamage.statsOf(gen, myA.species, myA.level, myA.stats, myA.maxhp),
+          types: globalThis.RSDamage.typesOf(gen, myA.species),
+          items: myItem, abilities: myAbil
+        },
+        theirs: {
+          species: foeA.species, level: foeA.level,
+          stats: globalThis.RSDamage.statsOf(gen, foeA.species, foeA.level, null),
+          types: globalThis.RSDamage.typesOf(gen, foeA.species, foeA.raw && foeA.raw.terastallized),
+          items: foeA.items || [], abilities: foeA.abilities || [],
+          tera: (foeA.raw && foeA.raw.terastallized) || ''
+        },
+        speed: speedInfo
+      };
+    }
+
     var sub = headerText(sides, room, wantNear);
     var footRight = footerText(bundle, info);
 
     // Skip the DOM work when nothing observable changed — the bridge polls
     // twice a second and most ticks are identical.
-    var key = JSON.stringify([room.roomid, settings.side, cards, sub, footRight, damage, speedInfo, switchInfo, engagementPrompt]);
+    var key = JSON.stringify([room.roomid, settings.side, cards, sub, footRight, damage, speedInfo, switchInfo, compare, engagementPrompt]);
     if (key === lastRenderKey) return;
     lastRenderKey = key;
 
@@ -714,6 +751,7 @@
       damage: damage,
       speed: speedInfo,
       switches: switchInfo,
+      compare: compare,
       // The footer answers one question: can I trust what is above? So it
       // names the format, then ONLY the things that are degraded. "joint" was
       // printed on every healthy panel, which is the state that needs no

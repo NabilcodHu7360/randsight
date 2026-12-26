@@ -90,12 +90,18 @@ const ITEMS = {
   'Choice Scarf': "Holder's Speed is 1.5x, but it can only select the first move it executes.",
   'Assault Vest': "Holder's Sp. Def is 1.5x, but it can only select damaging moves.",
   'Leftovers': 'At the end of every turn, holder restores 1/16 of its max HP.',
-  'Heavy-Duty Boots': 'When switching in, the holder is unaffected by hazards on its side of the field.'
+  'Heavy-Duty Boots': 'When switching in, the holder is unaffected by hazards on its side of the field.',
+  // Our OWN active's kit. The mock dex only ever carried the opponent's,
+  // because nothing used to ask the page what your own item and ability do.
+  'Booster Energy': 'Activates the Protosynthesis or Quark Drive Abilities. Single use.',
+  'Life Orb': "Holder's attacks do 1.3x damage, and it loses 1/10 its max HP after the attack."
 };
 const ABILITIES = {
   'Good as Gold': 'This Pokemon is immune to Status moves used by other Pokemon.',
   'Regenerator': 'This Pokemon restores 1/3 of its maximum HP, rounded down, when it switches out.',
-  'Protosynthesis': 'Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed.'
+  'Protosynthesis': 'Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed.',
+  'Quark Drive': 'Electric Terrain active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed.',
+  'Intimidate': "On switch-in, this Pokemon lowers the Attack of opponents by 1 stage."
 };
 const MOVES = {
   'Knock Off': { short: '1.5x damage if foe holds an item. Removes item.', type: 'Dark', category: 'Physical', basePower: 65, accuracy: 100, priority: 0, pp: 20 },
