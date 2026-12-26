@@ -34,6 +34,20 @@
   --rs-known: #61e396;
   --rs-warn: #f9c64d;
   --rs-danger: #ffa1a1;
+  /* The brand strip and the nav ribbon. Separate tokens because they are the
+     only surfaces whose colour is identity rather than data -- everything else
+     in the panel earns its colour by meaning. Text on both is near-white in
+     every theme so the AA floor does not depend on the hue chosen. */
+  --rs-head: #1b2338;
+  --rs-head-text: #eef1f6;
+  /* A real colour, never opacity: fading text makes its contrast depend on
+     whatever is behind it, and the suite rejects it for that reason. */
+  --rs-head-dim: #b9c3d6;
+  /* The selected tab's underline sits on the ribbon, where the interaction
+     accent can be darker than the surface it marks. */
+  --rs-nav-marker: #8fbcff;
+  --rs-nav: #141a29;
+  --rs-nav-text: #c7d2e4;
   --rs-shadow: 0 10px 34px rgba(0, 0, 0, .5);
 
   /* Type: three sizes and a label style. Seven sizes spanning three pixels is
@@ -112,6 +126,12 @@
 
 /* Slate — a colder, flatter ground for people who find the default too warm. */
 #rs-panel.rs-theme-slate {
+  --rs-head: #15212b;
+  --rs-head-text: #eef3f7;
+  --rs-head-dim: #b2c2cf;
+  --rs-nav-marker: #7fc4e8;
+  --rs-nav: #101a22;
+  --rs-nav-text: #bccbd6;
   --rs-bg: #0f1419;
   --rs-bg-grad: linear-gradient(180deg, #131a21 0%, #0e1318 100%);
   --rs-bg-2: #172029;
@@ -131,6 +151,12 @@
 /* Ember — warm ground, amber accent. The one that does not look like every
    other dark developer tool. */
 #rs-panel.rs-theme-ember {
+  --rs-head: #2a1f14;
+  --rs-head-text: #f6f1e8;
+  --rs-head-dim: #cdbba0;
+  --rs-nav-marker: #f0b858;
+  --rs-nav: #1f170f;
+  --rs-nav-text: #d8c7ae;
   --rs-bg: #16130f;
   --rs-bg-grad: linear-gradient(180deg, #1b1712 0%, #14110d 100%);
   --rs-bg-2: #1f1a14;
@@ -152,6 +178,12 @@
    chroma that green/amber/red still read as themselves on top of it. Nothing
    else on Showdown looks like this, which is the point. */
 #rs-panel.rs-theme-orchid {
+  --rs-head: #241833;
+  --rs-head-text: #f5eff8;
+  --rs-head-dim: #c3b0d4;
+  --rs-nav-marker: #e7a6e2;
+  --rs-nav: #1a1126;
+  --rs-nav-text: #cdbbdc;
   --rs-bg: #15101b;
   --rs-bg-grad: linear-gradient(180deg, #1b1423 0%, #130d18 100%);
   --rs-bg-2: #211829;
@@ -170,6 +202,12 @@
 
 /* Paper — a lighter-than-light option for bright rooms. */
 #rs-panel.rs-theme-paper {
+  --rs-head: #2c2a22;
+  --rs-head-text: #fdfbf4;
+  --rs-head-dim: #ddd5bf;
+  --rs-nav-marker: #f0d9a0;
+  --rs-nav: #3b382c;
+  --rs-nav-text: #e4ddc9;
   --rs-bg: #fbfaf7;
   --rs-bg-grad: linear-gradient(180deg, #ffffff 0%, #f6f4ef 100%);
   --rs-bg-2: #f2efe8;
@@ -190,6 +228,12 @@
 }
 
 #rs-panel.rs-light {
+  --rs-head: #1a2b57;
+  --rs-head-text: #ffffff;
+  --rs-head-dim: #cfdaf7;
+  --rs-nav-marker: #9dbcff;
+  --rs-nav: #24366a;
+  --rs-nav-text: #dbe4fb;
   --rs-bg: #ffffff;
   --rs-bg-2: #f3f5f8;
   --rs-bg-3: #e6eaf0;
@@ -248,7 +292,8 @@
   align-items: center;
   gap: var(--rs-s3);
   padding: var(--rs-s3) var(--rs-s4) var(--rs-s3) var(--rs-s4);
-  background: var(--rs-bg-2);
+  background: var(--rs-head);
+  color: var(--rs-head-text);
   border-bottom: 1px solid var(--rs-line);
   cursor: move;
   user-select: none;
@@ -263,7 +308,9 @@
 }
 
 #rs-sub {
-  color: var(--rs-fg-faint);
+  /* On the brand strip now, so it takes its contrast from the strip's own
+     text colour rather than the panel ground's. */
+  color: var(--rs-head-dim);
   font-size: var(--rs-t-sub);
   white-space: nowrap;
   overflow: hidden;
@@ -274,14 +321,17 @@
 .rs-btn {
   all: unset;
   cursor: pointer;
-  color: var(--rs-fg-dim);
+  /* These sit on the brand strip, so they take their contrast from the
+     strip's own text colour -- --rs-fg-dim is tuned for the panel ground and
+     measured 1.73:1 against a navy header. */
+  color: var(--rs-head-dim);
   font-size: var(--rs-t-body);
   line-height: 1;
   padding: var(--rs-s2) var(--rs-s3);
   border-radius: var(--rs-r-row);
   flex: 0 0 auto;
 }
-.rs-btn:hover { background: var(--rs-bg-3); color: var(--rs-fg); }
+.rs-btn:hover { background: rgba(255, 255, 255, .10); color: var(--rs-head-text); }
 .rs-btn.rs-on { color: var(--rs-accent); }
 
 /* ---------------- tabs ---------------- */
@@ -289,7 +339,8 @@
 #rs-tabs {
   display: flex;
   flex: 0 0 auto;
-  background: var(--rs-bg-2);
+  background: var(--rs-nav);
+  color: var(--rs-nav-text);
   border-bottom: 1px solid var(--rs-line);
 }
 .rs-tab {
@@ -300,15 +351,19 @@
   padding: var(--rs-s3) 0 var(--rs-s2);
   font-size: var(--rs-t-body);
   font-weight: 600;
-  color: var(--rs-fg-faint);
+  color: var(--rs-nav-text);
   border-bottom: 2px solid transparent;
 }
-.rs-tab:hover { color: var(--rs-fg-dim); background: var(--rs-bg-3); }
+.rs-tab:hover { color: var(--rs-head-text); background: rgba(255, 255, 255, .06); }
 /* Selected: an underline that is present rather than transparent, and a
    heavier weight. Neither needs the accent colour to be legible. */
 .rs-tab.rs-tab-on {
-  color: var(--rs-accent);
-  border-bottom-color: var(--rs-accent);
+  /* On the ribbon the accent can be too dark to read, so the selected tab
+     takes the ribbon's own light text and is marked by weight and the rule
+     under it instead. */
+  color: var(--rs-head-text);
+  background: rgba(255, 255, 255, .07);
+  border-bottom-color: var(--rs-nav-marker);
   font-weight: 800;
 }
 
@@ -946,4 +1001,90 @@
 .rs-legend-note { color: var(--rs-fg-dim); }
 .rs-swing-key { color: var(--rs-warn); font-weight: 600; }
 
+/* ---------------- the opposing team, at a glance ----------------
+   Six slots, always: Random Battle teams are six, so an unrevealed slot is
+   shown as an unknown rather than omitted -- a four-entry rail would imply a
+   four-Pokemon team.
 
+   Icons are 40x30, the size Showdown authors them at. The reveal count rides
+   in the icon's corner rather than on a line of its own: measured, a name
+   under a native-size icon with a corner badge needs ~50px of rail, against
+   59px for the count on its own line and 71px for three stacked rows. Scaling
+   the icon to 28x21 also fits, and resamples pixel art to save 2px. */
+#rs-roster {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--rs-s1);
+  padding: 0 var(--rs-s2) var(--rs-s1);
+  background: var(--rs-bg-2);
+  border-bottom: 1px solid var(--rs-line);
+}
+#rs-roster[hidden] { display: none; }
+
+.rs-rost {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: var(--rs-s1) 0;
+  min-width: 0;
+  background: none;
+  border: 0;
+  border-radius: var(--rs-r-row);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+button.rs-rost:hover { background: var(--rs-bg-3); }
+.rs-rost-unknown { cursor: default; opacity: .45; }
+
+/* The badge sits in the slot, beside the sprite, never inside it: a fainted
+   entry dims the sprite, and text inside a dimmed box inherits the dimming. */
+.rs-rost-slot {
+  position: relative;
+  display: block;
+  width: 40px;
+  height: 30px;
+  flex: 0 0 auto;
+}
+.rs-rost-ico {
+  position: absolute;
+  inset: 0;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.rs-rost-unknown .rs-rost-slot {
+  border: 1px dashed var(--rs-line);
+  border-radius: var(--rs-r-row);
+  box-sizing: border-box;
+}
+/* In the corner of the icon, where sprites are transparent anyway. */
+.rs-rost-n {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  font-size: var(--rs-t-sub);
+  line-height: 1.1;
+  padding: 0 var(--rs-s1);
+  border-radius: var(--rs-r-row);
+  background: var(--rs-bg);
+  color: var(--rs-fg-dim);
+  font-variant-numeric: tabular-nums;
+}
+.rs-rost-name {
+  max-width: 100%;
+  font-size: var(--rs-t-sub);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--rs-fg-dim);
+}
+.rs-rost-on { box-shadow: inset 0 0 0 1px var(--rs-accent); }
+.rs-rost-on .rs-rost-name { color: var(--rs-fg); font-weight: 600; }
+.rs-rost-out .rs-rost-ico { opacity: .4; filter: grayscale(1); }
+/* Colour demotion, not opacity: the count must stay readable when fainted. */
+.rs-rost-out .rs-rost-n { color: var(--rs-fg-faint); }
+.rs-rost-out .rs-rost-name { text-decoration: line-through; color: var(--rs-fg-faint); }
+#rs-panel .rs-rost:focus-visible { outline: 2px solid var(--rs-focus); outline-offset: -2px; }

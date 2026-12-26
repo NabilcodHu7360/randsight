@@ -314,6 +314,51 @@ const server = http.createServer((req, res) => {
   ok(fs.existsSync(path.join(ROOT, 'test', 'shot-dark.png')), 'dark screenshot written');
   ok(fs.existsSync(path.join(ROOT, 'test', 'shot-light.png')), 'light screenshot written');
 
+
+  console.log('\n[12] The opposing team rail');
+  {
+    const r = await page.evaluate(() => {
+      const rail = document.getElementById('rs-roster');
+      const slots = [...rail.querySelectorAll('.rs-rost')];
+      return {
+        count: slots.length,
+        unknown: slots.filter(s => s.classList.contains('rs-rost-unknown')).length,
+        active: slots.filter(s => s.classList.contains('rs-rost-on')).length,
+        icoSize: (() => { const i = rail.querySelector('.rs-rost-slot');
+          const b = i.getBoundingClientRect(); return Math.round(b.width) + 'x' + Math.round(b.height); })(),
+        // The badge must not live inside the element a fainted entry dims,
+        // or its text inherits the opacity and drops below AA.
+        badgeInsideIcon: !!rail.querySelector('.rs-rost-ico .rs-rost-n'),
+        chrome: (() => {
+          const p2 = document.getElementById('rs-panel'), b2 = document.getElementById('rs-body');
+          return Math.round(b2.getBoundingClientRect().top - p2.getBoundingClientRect().top);
+        })(),
+        labels: slots.slice(0, 2).map(s => s.getAttribute('aria-label'))
+      };
+    });
+    ok(r.count === 6, `always six slots, revealed or not (${r.count})`);
+    ok(r.unknown >= 0 && r.count - r.unknown >= 1, `${r.count - r.unknown} revealed, ${r.unknown} unknown`);
+    ok(r.icoSize === '40x30', `sprite slot is 40x30, the size Showdown authors icons at (${r.icoSize})`);
+    ok(!r.badgeInsideIcon, 'the reveal count is a sibling of the sprite, not inside it');
+    ok(r.chrome <= 120, `chrome before the first card is ${r.chrome}px`);
+    ok(/moves known/.test(r.labels[0] || ''), `each slot reads as a sentence: "${r.labels[0]}"`);
+
+    // Clicking a slot opens that card.
+    const jumped = await page.evaluate(() => {
+      const btn = [...document.querySelectorAll('#rs-roster button.rs-rost')]
+        .find(b => !b.classList.contains('rs-rost-on'));
+      if (!btn) return 'no inactive slot';
+      const name = btn.querySelector('.rs-rost-name').textContent;
+      btn.click();
+      const card = [...document.querySelectorAll('#rs-body .rs-mon')]
+        .find(c => c.querySelector('.rs-name')?.firstChild?.textContent?.trim() === name);
+      if (!card) return 'no card for ' + name;
+      return card.querySelector('.rs-mon-head').getAttribute('aria-expanded') === 'true'
+        ? 'opened ' + name : 'did not open ' + name;
+    });
+    ok(/^opened /.test(jumped), `clicking a slot opens its card (${jumped})`);
+  }
+
   await browser.close();
   server.close();
   console.log('\n' + (failures ? `${failures} FAILURE(S)` : 'all checks passed'));

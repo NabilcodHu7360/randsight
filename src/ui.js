@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
 
-  var el, headSub, body, foot, tabBar, themeBtn, collapseBtn, state = {
+  var el, headSub, body, foot, tabBar, roster, themeBtn, collapseBtn, state = {
     collapsed: false, light: false, theme: 'match', expanded: {}, pos: null, size: null, tab: 'sets'
   };
   var lastView = null;
@@ -225,6 +225,13 @@
       selectTab(TABS[next][0], true);
     });
 
+    // The opposing team at a glance. Random Battle teams are always six, so
+    // the slots that have not been revealed are shown as unknowns rather than
+    // omitted -- a four-entry rail implies a four-Pokemon team.
+    roster = h('div'); roster.id = 'rs-roster';
+    roster.setAttribute('role', 'list');
+    roster.setAttribute('aria-label', 'Opposing team');
+
     body = h('div'); body.id = 'rs-body';
     body.setAttribute('role', 'tabpanel');
     body.setAttribute('aria-labelledby', 'rs-tab-sets');
@@ -235,6 +242,7 @@
 
     el.appendChild(head);
     el.appendChild(tabBar);
+    el.appendChild(roster);
     el.appendChild(body);
     el.appendChild(foot);
     document.body.appendChild(el);
@@ -921,6 +929,87 @@
     return box;
   }
 
+  /* The roster rail.
+     Sprites are 40x30 -- the size Showdown authors its icons at -- and the
+     reveal count rides in the corner of the icon rather than on its own line.
+     Measured: name under a native-size icon with the count as a badge costs
+     ~50px of rail, against 59px for a count on its own line and 71px for three
+     stacked rows. Scaling the icon down to 28x21 also fits but resamples pixel
+     art, which is the worse trade for 2px. */
+  function renderRoster(view) {
+    var mons = (view.mons || []).filter(function (m) { return !m.mine; });
+    roster.textContent = '';
+    if (!mons.length) { roster.hidden = true; return; }
+    roster.hidden = false;
+
+    var TEAM = 6;
+    for (var i = 0; i < TEAM; i++) {
+      var vm = mons[i];
+      if (!vm) {
+        var blank = h('div', 'rs-rost rs-rost-unknown');
+        blank.setAttribute('role', 'listitem');
+        blank.setAttribute('aria-label', 'Slot ' + (i + 1) + ', not yet revealed');
+        var bslot = h('span', 'rs-rost-slot');
+        var bi = h('span', 'rs-rost-ico'); bi.setAttribute('aria-hidden', 'true');
+        bslot.appendChild(bi);
+        blank.appendChild(bslot);
+        blank.appendChild(h('span', 'rs-rost-name', '\u2014'));
+        roster.appendChild(blank);
+        continue;
+      }
+      var b = h('button', 'rs-rost');
+      b.type = 'button';
+      b.setAttribute('role', 'listitem');
+      if (vm.active) b.classList.add('rs-rost-on');
+      if (vm.fainted) b.classList.add('rs-rost-out');
+
+      var ico = h('span', 'rs-rost-ico');
+      ico.setAttribute('aria-hidden', 'true');
+      // Same two sources the cards use: the client's own icon CSS when the
+      // page gave us one, else the sprite URL.
+      if (vm.icon && /^[-a-zA-Z0-9_:;.,#()%\/?&=+'"\s]*$/.test(vm.icon) && vm.icon.length < 400) {
+        ico.setAttribute('style', vm.icon);
+      } else if (vm.spriteUrl) {
+        ico.style.backgroundImage = 'url(' + vm.spriteUrl + ')';
+        ico.style.backgroundSize = 'contain';
+        ico.style.backgroundPosition = 'center';
+        ico.style.backgroundRepeat = 'no-repeat';
+      }
+      var known = vm.slotsKnown || 0, total = vm.slotsTotal || 4;
+      var count = h('span', 'rs-rost-n', known + '/' + total);
+      count.setAttribute('aria-hidden', 'true');
+      // The badge is a SIBLING of the sprite, not a child. A fainted entry
+      // dims its sprite, and anything inside that inherits the opacity --
+      // which dropped this text to 1.95:1 and tripped the suite's rule that
+      // no text may be faded by an ancestor. Opacity carrying meaning is the
+      // same thing the v1.5 a11y round replaced with colour demotion.
+      var slot = h('span', 'rs-rost-slot');
+      slot.appendChild(ico);
+      slot.appendChild(count);
+      b.appendChild(slot);
+      b.appendChild(h('span', 'rs-rost-name', vm.species || '?'));
+      b.setAttribute('aria-label', (vm.species || 'Unknown') +
+        ', ' + known + ' of ' + total + ' moves known' +
+        (vm.active ? ', on the field' : '') + (vm.fainted ? ', fainted' : ''));
+      (function (species) {
+        b.addEventListener('click', function () {
+          // Open that card and bring it into view, rather than making the
+          // reader find it in a list that can run past the panel.
+          var card = [].slice.call(body.querySelectorAll('.rs-mon'))
+            .filter(function (c) {
+              var n = c.querySelector('.rs-name');
+              return n && n.firstChild && n.firstChild.textContent.trim() === species;
+            })[0];
+          if (!card) return;
+          var head2 = card.querySelector('.rs-mon-head');
+          if (head2 && head2.getAttribute('aria-expanded') !== 'true') head2.click();
+          card.scrollIntoView({ block: 'nearest' });
+        });
+      }(vm.species));
+      roster.appendChild(b);
+    }
+  }
+
   function renderSwitch(view) {
     var sw = view.switches;
     if (!sw || !sw.rows || !sw.rows.length) {
@@ -1249,6 +1338,7 @@
     var mark = focusMark();
     if (tip) hideTip(true);
     body.textContent = '';
+    renderRoster(view);
 
     if (view.emptyTitle && (!view.mons || !view.mons.length)) {
       // A notice outranks the tab. Whatever it says — no battle, unsupported
