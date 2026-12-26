@@ -148,13 +148,12 @@ async function load(page, qs) {
 
   console.log('\n[6] Assumptions are disclosed');
   {
-    // The panel states what the numbers rest on as rows, not sentences, so
-    // assert the facts rather than the phrasing.
-    ok(base.basis && base.basis.length >= 1,
-      `what the numbers assume is stated (${base.basis.length} row(s))`);
-    ok(base.basis.some(b => /item/i.test(b.k)), 'the item it used is named');
+    ok(!!base.assumes, `what the numbers assume is stated: "${base.assumes}"`);
+    // The one word a table could not carry: this panel shows both sides'
+    // moves, so a bare "Item: Choice Scarf" does not say whose.
+    ok(/their/i.test(base.assumes), 'it says WHOSE set the numbers assume');
     ok(/Heavy-Duty Boots|Choice|Leftovers|%/.test(base.assumes),
-      `names the predicted item it used: "${base.assumes}"`);
+      'names the predicted item it used');
   }
 
   console.log('\n[7] Page cost of the vendored bundle');
@@ -188,14 +187,14 @@ async function load(page, qs) {
       `a certain item produces no swing markers (${swings.length})`);
     // Dragapult's role is pinned here, so its item is effectively certain and
     // the line collapses to a single name. Both shapes are correct.
-    ok(!!base.assumes && base.basis.length > 0,
+    ok(!!base.assumes && /their/i.test(base.assumes),
       `what it used is reported: "${base.assumes}"`);
     // Great Tusk's item genuinely varies (Assault Vest / Leftovers / Choice Band),
     // which is the case the marginalisation exists for.
     const tusk = await load(page, 'active=greattusk');
-    // An uncertain item shows every candidate with its probability, rather
-    // than a sentence saying it is unknown.
-    ok((tusk.basis || []).some(b => /item/i.test(b.k) && /%/.test(b.v)),
+    // An uncertain item names every candidate with its odds, rather than just
+    // saying it is unknown and leaving the reader to wonder how unknown.
+    ok(/%/.test(tusk.assumes || '') && /\//.test(tusk.assumes || ''),
       `an uncertain item lists its candidates with odds: "${tusk.assumes}"`);
     const tuskSwings = await page.evaluate(() => window.__harness.swings());
     ok(tuskSwings.length > 0, `${tuskSwings.length} row(s) flag an item-driven swing`);

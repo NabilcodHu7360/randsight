@@ -519,17 +519,11 @@ window.__harness = {
     return {
       matchup: document.querySelector('#rs-body .rs-matchup')?.textContent,
       notes: [...document.querySelectorAll('#rs-body .rs-assumes div')].map(d => d.textContent),
-      // What the numbers rest on, as the key/value rows the panel now draws.
-      // This used to be scraped as prose and filtered for the words "Assumes"
-      // and "item is unknown"; the facts are the same, the sentences are gone.
-      basis: [...document.querySelectorAll('#rs-body .rs-basis-row')].map(r => ({
-        k: r.querySelector('.rs-basis-k')?.textContent || '',
-        v: r.querySelector('.rs-basis-v')?.textContent || '',
-        swing: !!r.querySelector('.rs-swing-key')
-      })),
-      assumes: [...document.querySelectorAll('#rs-body .rs-basis-row')]
-        .map(r => (r.querySelector('.rs-basis-k')?.textContent || '') + ' ' +
-                  (r.querySelector('.rs-basis-v')?.textContent || '')).join(' \u00b7 '),
+      // What the numbers rest on: one sentence that names whose set it is.
+      // A key/value table was tried and dropped the possessive, which this
+      // panel cannot afford -- it shows both sides' moves.
+      assumes: document.querySelector('#rs-body .rs-legend-note')?.textContent || '',
+      swingKey: !!document.querySelector('#rs-body .rs-swing-key'),
       warning: document.querySelector('#rs-body .rs-note')?.textContent || null,
       empty: document.querySelector('#rs-body .rs-empty b')?.textContent || null,
       sections: secs

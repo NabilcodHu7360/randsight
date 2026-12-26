@@ -649,22 +649,28 @@
       itemNote: itemNote
         ? itemNote + (assumptions.length ? ' Assumes ' + assumptions.join(' · ') + '.' : '')
         : null,
-      // The same facts as `assumes` / `itemNote`, unflattened. Those read as
-      // three sentences -- "Their item is unknown (Choice Band 50%,
-      // Heavy-Duty Boots 50%). ± marks moves where the choice changes the
-      // number. Assumes Thermal Exchange." -- to carry what is really two rows
-      // of a table, so finding one fact meant parsing all of it. The strings
-      // stay for anything already reading them.
-      basis: [
-        itemVars.length
-          ? { k: 'Item', vals: itemVars.map(function (v) {
-              return { name: v.name, prob: v.prob, revealed: v.revealed }; }) }
-          : null,
-        abilityVars.length
-          ? { k: 'Ability', vals: abilityVars.map(function (v) {
-              return { name: v.name, prob: v.prob, revealed: v.revealed }; }) }
-          : null
-      ].filter(function (x) { return x && x.vals.length && x.vals[0].name; }),
+      // One line, and it says WHOSE. The long version was three sentences --
+      // "Their item is unknown (Choice Band 50%, Heavy-Duty Boots 50%). ± marks
+      // moves where the choice changes the number. Assumes Thermal Exchange."
+      // A key/value table fixed the length and lost the possessive, which on a
+      // panel showing both sides' moves is the one word that cannot go: "ITEM
+      // Choice Scarf" does not say whose. So: still a sentence, still "their",
+      // a third of the length.
+      basisLine: (function () {
+        var parts = [];
+        [itemVars, abilityVars].forEach(function (vars) {
+          if (!vars.length || !vars[0].name) return;
+          if (vars.length === 1) {
+            parts.push(vars[0].name + (vars[0].revealed ? '' : ' (likely)'));
+          } else {
+            parts.push(vars.map(function (v) {
+              return v.name + ' ' + Math.round(v.prob * 100) + '%';
+            }).join(' / '));
+          }
+        });
+        return parts.length ? 'Their set: ' + parts.join(', ') + '.' : null;
+      }()),
+      basisUncertain: itemVars.length > 1 || abilityVars.length > 1,
       warning: statsWarning
     };
   }

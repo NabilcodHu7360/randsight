@@ -1160,40 +1160,20 @@
 
     var legend = h('div', 'rs-assumes');
 
-    // What the numbers rest on, as the two rows of key/value it has always
-    // been. As prose this ran to three sentences and the reader had to parse
-    // them to find the one fact they wanted -- which item, how likely.
-    if (d.basis && d.basis.length) {
-      var basis = h('div', 'rs-basis');
-      d.basis.forEach(function (b) {
-        var multi = b.vals.length > 1;
-        var r = h('div', 'rs-basis-row');
-        r.appendChild(h('span', 'rs-basis-k', b.k));
-        var v = h('span', 'rs-basis-v');
-        b.vals.forEach(function (x, i) {
-          if (i) v.appendChild(h('span', 'rs-basis-sep', ' \u00b7 '));
-          v.appendChild(h('span', null, x.name));
-          // A certainty of 1 is not worth printing; a split is the whole point.
-          if (multi) v.appendChild(h('span', 'rs-basis-p', ' ' + Math.round(x.prob * 100) + '%'));
-          else if (!x.revealed) v.appendChild(h('span', 'rs-basis-p', ' (likely)'));
-        });
-        r.appendChild(v);
-        // The marker sits on the row it qualifies rather than being described
-        // in a sentence the reader then has to go and match up -- and only
-        // when a row actually carries one. A split that does not move any
-        // number earns no marker (damage.js only sets `swing` past 8%), so
-        // showing the key regardless explained a symbol that was not there.
-        var anySwing = (d.incoming || []).concat(d.outgoing || [])
-          .some(function (r) { return r.swing; });
-        if (multi && anySwing) {
-          var key = h('span', 'rs-swing-key', '\u00b1');
-          key.setAttribute('title',
-            '\u00b1 marks moves where this choice changes the damage.');
-          r.appendChild(key);
-        }
-        basis.appendChild(r);
-      });
-      legend.appendChild(basis);
+    // What the numbers rest on. A sentence, because it has to name whose set
+    // it is -- a bare "ITEM / ABILITY" table reads the same for your Pokemon
+    // and theirs, and this panel shows both.
+    if (d.basisLine) {
+      var note = h('div', 'rs-legend-note', d.basisLine);
+      if (d.basisUncertain &&
+          (d.incoming || []).concat(d.outgoing || []).some(function (r) { return r.swing; })) {
+        // The key sits with the sentence it belongs to, and only when a row
+        // actually carries the marker: damage.js sets `swing` past 8%, so a
+        // split that moves no number earns none.
+        note.appendChild(h('span', 'rs-swing-key', ' \u00b1'));
+        note.appendChild(h('span', null, ' marks moves it changes.'));
+      }
+      legend.appendChild(note);
     }
 
     legend.appendChild(h('div', 'rs-legend-hint',
