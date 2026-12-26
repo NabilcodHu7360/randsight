@@ -1117,14 +1117,21 @@
       return t;
     }
     var types = h('div', 'rs-cmp-head rs-cmp-types');
+    types.title = '';
     types.appendChild(h('span', null, typeLine(c.mine)));
     types.appendChild(h('span', null, ''));
     types.appendChild(h('span', null, typeLine(c.theirs)));
     wrap.appendChild(types);
 
+    var sa = c.speedAdj;
     var mt = 0, tt2 = 0;
     STAT_ROWS.forEach(function (sr) {
       var a = c.mine.stats[sr[0]] || 0, b = c.theirs.stats[sr[0]] || 0;
+      // Speed is the one row where the raw stat is not the answer. Held items,
+      // Tailwind and paralysis all move it, and turn order is decided on the
+      // result -- so the row shows what advice.js resolved, or the panel would
+      // contradict its own verdict.
+      if (sr[0] === 'spe' && sa) { a = sa.mine || a; b = sa.theirs || b; }
       mt += a; tt2 += b;
       var top = Math.max(a, b) || 1;
       var row = h('div', 'rs-cmp-row');
@@ -1144,6 +1151,20 @@
       row.setAttribute('aria-label', sr[1] + ': yours ' + a + ', theirs ' + b +
         (a === b ? ', level' : (a > b ? ', yours higher' : ', theirs higher')));
       wrap.appendChild(row);
+
+      // What an unrevealed Choice Scarf would do to that comparison. Said once,
+      // under the row it belongs to, rather than left for the reader to guess
+      // from a percentage somewhere else.
+      if (sr[0] === 'spe' && sa && !sa.scarfKnown &&
+          sa.scarfProb > 0.005 && sa.scarfValue !== sa.theirs) {
+        var flips = sa.trickRoom
+          ? (sa.mine > sa.theirs && sa.mine < sa.scarfValue)
+          : (sa.mine > sa.theirs && sa.mine < sa.scarfValue);
+        var note = h('div', 'rs-cmp-note',
+          'With a Choice Scarf (' + Math.round(sa.scarfProb * 100) + '%) they reach ' +
+          sa.scarfValue + (flips ? ' and move first.' : '.'));
+        wrap.appendChild(note);
+      }
     });
 
     var tot = h('div', 'rs-cmp-row rs-cmp-total');

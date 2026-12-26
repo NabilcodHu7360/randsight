@@ -1161,6 +1161,12 @@ button.rs-rost:hover { background: var(--rs-bg-3); }
 .rs-cmp-r .rs-cmp-fill { left: 0; }
 .rs-cmp-fw { background: var(--rs-known); opacity: .8; }
 
+.rs-cmp-note {
+  padding: var(--rs-s1) 0 var(--rs-s2);
+  font-size: var(--rs-t-sub);
+  line-height: 1.4;
+  color: var(--rs-fg-dim);
+}
 .rs-cmp-total { border-top: 1px solid var(--rs-line); margin-top: var(--rs-s2); padding-top: var(--rs-s2); }
 .rs-cmp-total .rs-cmp-bar { background: none; }
 

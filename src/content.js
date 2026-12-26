@@ -815,6 +815,25 @@
           items: foeA.items || [], abilities: foeA.abilities || []
         },
         speed: speedInfo,
+        /* The Speed row cannot be a raw stat. advice.js already resolves speed
+           properly -- Choice Scarf, Tailwind, paralysis, Trick Room -- and the
+           raw number disagreed with it inside the same panel: 226 vs 174 in the
+           stat row, 226 vs 261 in the verdict, with the Scarf REVEALED. The row
+           painted my number green as the winner while the engine said I lose.
+
+           Only valid when the two being compared are the two on the field: pick
+           a bench Pokemon and the speed analysis still belongs to the active
+           pair, so it is withheld rather than misapplied. */
+        speedAdj: (speedInfo && myA.active && foeA.active) ? {
+          mine: speedInfo.you.value,
+          theirs: speedInfo.them.value,
+          scarfValue: speedInfo.them.scarfValue,
+          scarfProb: speedInfo.them.scarfProb,
+          scarfKnown: speedInfo.them.scarfKnown,
+          trickRoom: speedInfo.trickRoom,
+          mineParts: speedInfo.you.parts || [],
+          theirParts: speedInfo.them.parts || []
+        } : null,
         roster: {
           mine: rosterOf(myTeamAll, myA, true),
           theirs: rosterOf(theirAll, foeA, false),

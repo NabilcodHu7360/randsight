@@ -403,6 +403,38 @@ const server = http.createServer((req, res) => {
         'and its stats are recomputed, not carried over: HP ' +
         before.hp + ' -> ' + after.hp);
 
+      /* The panel must not contradict itself. advice.js resolves speed with the
+         item, Tailwind, paralysis and Trick Room applied, and the stat row used
+         the raw figure: 226 vs 174 in the row against 226 vs 261 in the
+         verdict, with the Choice Scarf REVEALED -- and the row painted the
+         wrong side green. */
+      const spd = await page3.evaluate(() => {
+        // Put the ACTIVE pair back: a bench pick correctly withholds speedAdj
+        // (the analysis belongs to the two on the field), so comparing a bench
+        // row against the active pair's engine values tests nothing.
+        window.RSUI.render(window.__goodView);
+        const rows = [...document.querySelectorAll('.rs-cmp-row')];
+        const row = rows.find(r => /SPEED/i.test(r.children[2].textContent));
+        const adj = (window.__goodView.compare || {}).speedAdj;
+        const eng = (window.__goodView.compare || {}).speed;
+        if (!row || !adj || !eng) return null;
+        return {
+          shownMine: row.children[0].textContent,
+          shownTheirs: row.children[4].textContent,
+          engMine: String(eng.you.value),
+          engTheirs: String(eng.them.value),
+          greenOnMine: row.children[0].className.indexOf('rs-cmp-win') >= 0,
+          mineFaster: eng.you.value > eng.them.value
+        };
+      });
+      if (spd) {
+        ok(spd.shownMine === spd.engMine && spd.shownTheirs === spd.engTheirs,
+          'the Speed row agrees with the speed engine: row ' + spd.shownMine + '/' +
+          spd.shownTheirs + ' vs engine ' + spd.engMine + '/' + spd.engTheirs);
+        ok(spd.greenOnMine === spd.mineFaster,
+          'and the faster side is the one marked, not the bigger raw stat');
+      }
+
       // The panel is resizable, and the row is six buttons wide whatever the
       // width. Narrow is where it breaks: names ellipsize, but nothing may
       // spill past the edge or force the body to scroll sideways.
