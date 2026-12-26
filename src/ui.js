@@ -1015,7 +1015,10 @@
      Bars are scaled against the PAIR, not an absolute ceiling: the question is
      which of these two is bigger and by how much, and a 110-vs-65 gap says
      nothing useful plotted against 255. */
+  var comparedKit = false;
+
   function renderCompare(c) {
+    comparedKit = false;
     if (!c || !c.mine.stats || !c.theirs.stats) return;
     var wrap = h('div', 'rs-cmp');
 
@@ -1092,6 +1095,7 @@
         box.appendChild(line);
       });
       wrap.appendChild(box);
+      if (pair[0] === 'Theirs') comparedKit = true;
     });
 
     body.appendChild(wrap);
@@ -1227,7 +1231,12 @@
     legend.appendChild(h('div', null,
       '\u25b2 outspeeds their active \u00b7 \u25bc slower. "Worst hit" is the biggest ' +
       'damage they can realistically do to that Pokemon.'));
-    if (sw.assumes) legend.appendChild(h('div', null, 'Assumes ' + sw.assumes));
+    // The comparison above now names their item and ability in full, with what
+    // each one does, so repeating them here as a bare "Assumes X · Y" is
+    // strictly less than what the reader has already been shown.
+    if (sw.assumes && !comparedKit) {
+      legend.appendChild(h('div', null, 'Assumes ' + sw.assumes));
+    }
     body.appendChild(legend);
   }
 

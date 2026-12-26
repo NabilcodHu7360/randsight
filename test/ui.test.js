@@ -315,6 +315,56 @@ const server = http.createServer((req, res) => {
   ok(fs.existsSync(path.join(ROOT, 'test', 'shot-light.png')), 'light screenshot written');
 
 
+  /* The comparison names their item and ability in full, so the legend's bare
+     "Assumes X · Y" is redundant beside it -- but only while the comparison is
+     actually there. Both halves get checked: suppressing the line
+     unconditionally would quietly drop the assumption note on every degraded
+     path, where it is the only thing telling you the numbers rest on a guess. */
+  {
+    const page3 = await browser.newPage({ viewport: { width: 430, height: 1000 } });
+    await page3.addInitScript(() => {
+      const iv = setInterval(() => {
+        if (window.RSUI && window.RSUI.render && !window.RSUI.__capture) {
+          const orig = window.RSUI.render;
+          window.RSUI.render = function (v) { window.__lastView = v; return orig.apply(this, arguments); };
+          window.RSUI.__capture = true;
+          clearInterval(iv);
+        }
+      }, 15);
+    });
+    await page3.goto(`http://127.0.0.1:${PORT}/test/harness.html?evidence=1`);
+    await page3.waitForFunction(() => window.__harness && window.__harness.ready(), { timeout: 15000 });
+    await page3.evaluate(() => window.__harness.showTab('Switch'));
+    await page3.waitForTimeout(500);
+
+    const withCmp = await page3.evaluate(() => ({
+      captured: !!window.__lastView,
+      hasCompare: !!(window.__lastView && window.__lastView.compare),
+      block: !!document.querySelector('.rs-cmp'),
+      assumes: /Assumes /.test(document.getElementById('rs-body').textContent)
+    }));
+    ok(withCmp.captured && withCmp.hasCompare,
+      'the Switch view carries a compare payload' +
+      (withCmp.captured ? '' : ' -- render was never captured, so nothing below was measured'));
+    ok(withCmp.block, 'the comparison renders on the Switch tab');
+    ok(!withCmp.assumes,
+      'with the comparison present, the redundant "Assumes ..." line is dropped' +
+      (withCmp.assumes ? ' -- it is still there' : ''));
+
+    const noCmp = await page3.evaluate(() => {
+      window.RSUI.render(Object.assign({}, window.__lastView, { compare: null }));
+      return {
+        block: !!document.querySelector('.rs-cmp'),
+        assumes: /Assumes /.test(document.getElementById('rs-body').textContent)
+      };
+    });
+    ok(!noCmp.block, 'with no compare payload, the comparison is absent');
+    ok(noCmp.assumes,
+      'and the "Assumes ..." line comes back, so degraded paths still say what they guessed' +
+      (noCmp.assumes ? '' : ' -- it was lost'));
+    await page3.close();
+  }
+
   await browser.close();
   server.close();
   console.log('\n' + (failures ? `${failures} FAILURE(S)` : 'all checks passed'));
