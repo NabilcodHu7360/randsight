@@ -62,6 +62,16 @@ function framesFor(log, roomid) {
       await page.evaluate(t => window.__harness.showTab(t), tab);
       await page.waitForTimeout(350);
       if (tab === 'Sets') { await page.evaluate(() => window.__harness.openAll()); await page.waitForTimeout(300); }
+      // The bars grow in with rs-grow (240ms) and a re-render restarts it, so
+      // a fixed delay catches them part-grown: Make It Rain measured 113px
+      // mid-flight against 368px settled, and every Damage screenshot produced
+      // before this understated them. Wait on the animations themselves, the
+      // same lesson the a11y suite learned when it measured the entrance fade
+      // at opacity 0.
+      await page.evaluate(() => Promise.all(
+        (document.getAnimations ? document.getAnimations() : []).map(a => a.finished.catch(() => {}))
+      ));
+      await page.waitForTimeout(120);
       const el = await page.$('#rs-panel');
       if (!el) continue;
       const name = `${kind}-turn${String(f.turn).padStart(2, '0')}-${tab.toLowerCase()}.png`;
