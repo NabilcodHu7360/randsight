@@ -519,8 +519,17 @@ window.__harness = {
     return {
       matchup: document.querySelector('#rs-body .rs-matchup')?.textContent,
       notes: [...document.querySelectorAll('#rs-body .rs-assumes div')].map(d => d.textContent),
-      assumes: [...document.querySelectorAll('#rs-body .rs-assumes div')]
-        .map(d => d.textContent).filter(t => /Assumes|item is unknown/.test(t)).join(' '),
+      // What the numbers rest on, as the key/value rows the panel now draws.
+      // This used to be scraped as prose and filtered for the words "Assumes"
+      // and "item is unknown"; the facts are the same, the sentences are gone.
+      basis: [...document.querySelectorAll('#rs-body .rs-basis-row')].map(r => ({
+        k: r.querySelector('.rs-basis-k')?.textContent || '',
+        v: r.querySelector('.rs-basis-v')?.textContent || '',
+        swing: !!r.querySelector('.rs-swing-key')
+      })),
+      assumes: [...document.querySelectorAll('#rs-body .rs-basis-row')]
+        .map(r => (r.querySelector('.rs-basis-k')?.textContent || '') + ' ' +
+                  (r.querySelector('.rs-basis-v')?.textContent || '')).join(' \u00b7 '),
       warning: document.querySelector('#rs-body .rs-note')?.textContent || null,
       empty: document.querySelector('#rs-body .rs-empty b')?.textContent || null,
       sections: secs

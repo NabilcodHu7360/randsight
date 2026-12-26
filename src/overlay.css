@@ -945,3 +945,23 @@
 .rs-legend-hint { color: var(--rs-fg-faint); }
 .rs-legend-note { color: var(--rs-fg-dim); }
 .rs-swing-key { color: var(--rs-warn); font-weight: 600; }
+
+/* What the numbers rest on. A two-row key/value block, because that is the
+   shape of the data -- it was three sentences of prose carrying the same
+   thing, and finding "which item, how likely" meant reading all of it. */
+.rs-basis { margin-bottom: var(--rs-s3); }
+.rs-basis-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--rs-s3);
+  padding: var(--rs-s1) 0;
+}
+.rs-basis-k {
+  flex: 0 0 48px;
+  color: var(--rs-fg-faint);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.rs-basis-v { flex: 1; color: var(--rs-fg-dim); }
+.rs-basis-p { color: var(--rs-fg-faint); font-variant-numeric: tabular-nums; }
+.rs-basis-sep { color: var(--rs-fg-faint); }

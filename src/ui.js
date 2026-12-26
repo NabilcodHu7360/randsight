@@ -1159,31 +1159,46 @@
     body.appendChild(out);
 
     var legend = h('div', 'rs-assumes');
-    // Three different kinds of sentence used to sit here in one flat grey: a
-    // constant UI hint, a statement about THIS matchup's uncertainty, and an
-    // assumption the numbers rest on. The first is the least important and the
-    // only one that never changes, so it reads quietest; the other two are
-    // about whether to trust the table and are marked as such.
-    legend.appendChild(h('div', 'rs-legend-hint',
-      'Bars show damage. Hover or Tab to a row for the KO chance.'));
-    if (d.itemNote) {
-      var note = h('div', 'rs-legend-note');
-      // Split on the marker so the legend's '±' is painted in the same colour
-      // as the markers it is explaining, instead of describing a symbol the
-      // reader then has to go and find.
-      var parts = String(d.itemNote).split('\u00b1');
-      note.appendChild(h('span', null, parts[0]));
-      if (parts.length > 1) {
-        // Deliberately NOT .rs-swing: that class is how the tests (and any
-        // future count) find the real markers on the rows, and a legend
-        // explaining them must not be mistaken for one.
-        note.appendChild(h('span', 'rs-swing-key', '\u00b1'));
-        note.appendChild(h('span', null, parts.slice(1).join('\u00b1')));
-      }
-      legend.appendChild(note);
-    } else if (d.assumes) {
-      legend.appendChild(h('div', 'rs-legend-note', 'Assumes ' + d.assumes));
+
+    // What the numbers rest on, as the two rows of key/value it has always
+    // been. As prose this ran to three sentences and the reader had to parse
+    // them to find the one fact they wanted -- which item, how likely.
+    if (d.basis && d.basis.length) {
+      var basis = h('div', 'rs-basis');
+      d.basis.forEach(function (b) {
+        var multi = b.vals.length > 1;
+        var r = h('div', 'rs-basis-row');
+        r.appendChild(h('span', 'rs-basis-k', b.k));
+        var v = h('span', 'rs-basis-v');
+        b.vals.forEach(function (x, i) {
+          if (i) v.appendChild(h('span', 'rs-basis-sep', ' \u00b7 '));
+          v.appendChild(h('span', null, x.name));
+          // A certainty of 1 is not worth printing; a split is the whole point.
+          if (multi) v.appendChild(h('span', 'rs-basis-p', ' ' + Math.round(x.prob * 100) + '%'));
+          else if (!x.revealed) v.appendChild(h('span', 'rs-basis-p', ' (likely)'));
+        });
+        r.appendChild(v);
+        // The marker sits on the row it qualifies rather than being described
+        // in a sentence the reader then has to go and match up -- and only
+        // when a row actually carries one. A split that does not move any
+        // number earns no marker (damage.js only sets `swing` past 8%), so
+        // showing the key regardless explained a symbol that was not there.
+        var anySwing = (d.incoming || []).concat(d.outgoing || [])
+          .some(function (r) { return r.swing; });
+        if (multi && anySwing) {
+          var key = h('span', 'rs-swing-key', '\u00b1');
+          key.setAttribute('title',
+            '\u00b1 marks moves where this choice changes the damage.');
+          r.appendChild(key);
+        }
+        basis.appendChild(r);
+      });
+      legend.appendChild(basis);
     }
+
+    legend.appendChild(h('div', 'rs-legend-hint',
+      'Bars show damage \u00b7 hover a row for the KO chance'));
+
     body.appendChild(legend);
   }
 

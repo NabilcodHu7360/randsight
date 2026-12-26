@@ -649,6 +649,22 @@
       itemNote: itemNote
         ? itemNote + (assumptions.length ? ' Assumes ' + assumptions.join(' · ') + '.' : '')
         : null,
+      // The same facts as `assumes` / `itemNote`, unflattened. Those read as
+      // three sentences -- "Their item is unknown (Choice Band 50%,
+      // Heavy-Duty Boots 50%). ± marks moves where the choice changes the
+      // number. Assumes Thermal Exchange." -- to carry what is really two rows
+      // of a table, so finding one fact meant parsing all of it. The strings
+      // stay for anything already reading them.
+      basis: [
+        itemVars.length
+          ? { k: 'Item', vals: itemVars.map(function (v) {
+              return { name: v.name, prob: v.prob, revealed: v.revealed }; }) }
+          : null,
+        abilityVars.length
+          ? { k: 'Ability', vals: abilityVars.map(function (v) {
+              return { name: v.name, prob: v.prob, revealed: v.revealed }; }) }
+          : null
+      ].filter(function (x) { return x && x.vals.length && x.vals[0].name; }),
       warning: statsWarning
     };
   }
