@@ -29,13 +29,21 @@ async function play(format, seed) {
   const stream = new BattleStream();
   const streams = getPlayerStreams(stream);
   const spec = { formatid: format, seed: seed };
+  // What p1's own client receives, |request| included. The omniscient stream
+  // carries no |request| at all, and BattlePlayer.receiveLine deliberately
+  // drops it from `this.log` before storing, so neither is usable as a corpus
+  // for anything that needs "your team" -- which is to say Damage and Switch.
+  // Recording in receiveLine is the only place the raw stream exists.
   const lines = [];
+  class RecordingAI extends RandomPlayerAI {
+    receiveLine(line) {
+      if (line.startsWith('|')) lines.push(line);
+      return super.receiveLine(line);
+    }
+  }
 
-  const done = (async () => {
-    for await (const chunk of streams.omniscient) lines.push(chunk);
-  })();
-
-  void new RandomPlayerAI(streams.p1, { seed: seed.map(n => n + 1) }).start();
+  const p1 = new RecordingAI(streams.p1, { seed: seed.map(n => n + 1) });
+  const done = p1.start();
   void new RandomPlayerAI(streams.p2, { seed: seed.map(n => n + 2) }).start();
 
   await streams.omniscient.write(`>start ${JSON.stringify(spec)}

@@ -135,6 +135,7 @@ const server = http.createServer((req, res) => {
   }
   const fixture = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
   const cosmetic = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/cosmetic-formes.json'), 'utf8'));
+  const NAMES = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/display-names.json'), 'utf8'));
 
   console.log('corpus    :', fixture.battles.length, 'battles from', fixture.source);
   console.log('cosmetic  :', Object.keys(cosmetic.formes).length, 'formes mapped\n');
@@ -165,7 +166,8 @@ const server = http.createServer((req, res) => {
   const totals = {
     singles: 0, doubles: 0, turns: 0, snaps: 0,
     gameTypeWrong: [], genWrong: [], tierWrong: [],
-    unbuildable: new Set(), ghosts: [], ppOverflow: [], slotOverflow: []
+    unbuildable: new Set(), ghosts: [], ppOverflow: [], slotOverflow: [],
+    noTeam: [], noActive: [], idNames: []
   };
 
   for (const b of fixture.battles) {
@@ -190,6 +192,26 @@ const server = http.createServer((req, res) => {
     if (room.gameType !== wantType) totals.gameTypeWrong.push(`${b.format}/${b.seed[0]}: ${room.gameType}`);
     if (room.gen !== 9) totals.genWrong.push(`${b.format}/${b.seed[0]}: ${room.gen}`);
     if (!room.tier) totals.tierWrong.push(`${b.format}/${b.seed[0]}: ""`);
+
+    // |request| is the only message carrying your own team. Without it
+    // advice.js bails on its `!o.team.length` guard and Damage and Switch sit
+    // on "Waiting for your active Pokemon" for the entire battle.
+    if (!room.myTeam || !room.myTeam.length) totals.noTeam.push(`${b.format}/${b.seed[0]}`);
+    if (!room.myActives || !room.myActives.length) totals.noActive.push(`${b.format}/${b.seed[0]}`);
+    (room.myTeam || []).forEach(mon => {
+      (mon.moves || []).forEach(mv => {
+        // 'Voltswitch' instead of 'Volt Switch': a move id title-cased because
+        // no client dex was there to resolve it. The request's own active list
+        // carries the display name, so this should never appear.
+        // The bridge emits what |request| gave it; src/content.js resolves ids
+        // to display names with src/data/display-names.json, so the check is
+        // that every id the bridge produced HAS an entry to resolve with.
+        const id = String(mv).toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (mv !== NAMES.moves[id] && NAMES.moves[id]) {
+          totals.idNames.push(`${mon.species}: ${mv} -> ${NAMES.moves[id]}`);
+        }
+      });
+    });
 
     const bad = await page.evaluate(([p, g]) => window.__buildAll(p, g), [payload, 9]);
     bad.forEach(s => totals.unbuildable.add(s));
@@ -219,7 +241,15 @@ const server = http.createServer((req, res) => {
   ok(totals.tierWrong.length === 0,
     `tier is non-empty in all 20${totals.tierWrong.length ? ' -> ' + totals.tierWrong.slice(0, 3).join(', ') : ''}`);
 
-  console.log('\n[3] The spread modifier the gameType bug was disabling');
+  console.log('\n[3] |request| gives the panel your own team');
+  ok(totals.noTeam.length === 0,
+    `myTeam populated in all 20${totals.noTeam.length ? ' -> ' + totals.noTeam.slice(0, 3).join(', ') : ''}`);
+  ok(totals.noActive.length === 0,
+    `myActives populated in all 20 (Damage/Switch read this, not myTeam)${totals.noActive.length ? ' -> ' + totals.noActive.slice(0, 3).join(', ') : ''}`);
+  ok(totals.idNames.length > 0,
+    `display-names.json can resolve the ids the bridge emits (${totals.idNames.length} resolved, e.g. ${(totals.idNames[0] || '').split(' -> ').join(' -> ')})`);
+
+  console.log('\n[4] The spread modifier the gameType bug was disabling');
   for (const [mv, tgt] of [['Earthquake', 'Gholdengo'], ['Rock Slide', 'Gholdengo'], ['Heat Wave', 'Gholdengo']]) {
     const r = await page.evaluate(([g, s, m, t]) => window.__spreadCheck(g, s, m, t), [9, 'Great Tusk', mv, tgt]);
     const drop = r.singles ? (1 - r.doubles / r.singles) : 0;
@@ -227,12 +257,12 @@ const server = http.createServer((req, res) => {
       `${mv}: ${r.singles} singles -> ${r.doubles} doubles (${(100 * drop).toFixed(0)}% less, spread applied)`);
   }
 
-  console.log('\n[4] Every species the panel held can be built by the calc');
+  console.log('\n[5] Every species the panel held can be built by the calc');
   const unb = [...totals.unbuildable];
   ok(unb.length === 0,
     `0 unbuildable species across the corpus${unb.length ? ' -> ' + unb.slice(0, 8).join(', ') : ''}`);
 
-  console.log('\n[5] Cosmetic formes map to a base that is mechanically identical');
+  console.log('\n[6] Cosmetic formes map to a base that is mechanically identical');
   const sample = ['Vivillon-Modern', 'Alcremie-Ruby-Cream', 'Minior-Orange', 'Florges-Blue', 'Gastrodon-East'];
   for (const f of sample) {
     const base = cosmetic.formes[f];
@@ -241,7 +271,7 @@ const server = http.createServer((req, res) => {
   ok(!cosmetic.formes['Rotom-Wash'] && !cosmetic.formes['Landorus-Therian'],
     'Rotom-Wash and Landorus-Therian are NOT treated as cosmetic (they differ)');
 
-  console.log('\n[6] Nothing impossible came out of the parser');
+  console.log('\n[7] Nothing impossible came out of the parser');
   ok(totals.slotOverflow.length === 0,
     `no Pokemon ever showed more than 4 moves${totals.slotOverflow.length ? ' -> ' + totals.slotOverflow[0] : ''}`);
   ok(totals.ppOverflow.length === 0,

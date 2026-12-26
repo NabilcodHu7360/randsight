@@ -108,6 +108,16 @@ function ok(cond, msg) {
       ok(!cos.formes['Rotom-Wash'], 'Rotom-Wash is not mapped (it is a real forme, not cosmetic)');
     }
 
+    const namePath = path.join(dataDir, 'display-names.json');
+    ok(fs.existsSync(namePath), 'display-names.json is bundled');
+    if (fs.existsSync(namePath)) {
+      const nm = JSON.parse(fs.readFileSync(namePath, 'utf8'));
+      ok(nm.moves && nm.moves.voltswitch === 'Volt Switch', 'voltswitch resolves to Volt Switch');
+      ok(nm.items && nm.items.whiteherb === 'White Herb', 'whiteherb resolves to White Herb');
+      ok(fs.statSync(namePath).size < 80 * 1024,
+        `display-names.json is ${(fs.statSync(namePath).size / 1024).toFixed(1)} KB`);
+    }
+
     const war = JSON.stringify(mf.web_accessible_resources || []);
     ok(/src\/data/.test(war), 'src/data is declared web-accessible so the content script can fetch it');
     const total = files.reduce((a, f) => a + fs.statSync(path.join(dataDir, f)).size, 0);

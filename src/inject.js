@@ -432,7 +432,15 @@
         // hardcoded 'singles' / 0 / '' at the payload, which meant the damage
         // calc treated every spectated doubles battle as singles and overstated
         // spread moves by about a third -- Earthquake 258 instead of 192.
-        gameType: 'singles', gen: 0, tier: ''
+        gameType: 'singles', gen: 0, tier: '',
+        // last |request| side, mapped to the same shape readMyTeam() produces
+        myTeam: [],
+        // `side.pokemon[].moves` carries ids ('voltswitch'), but the same
+        // request's `active[].moves[]` carries {id, move} with the display
+        // name. Without a client dex, nameOf() can only capitalise an id, so
+        // the panel showed "Voltswitch" and "Bugbuzz". Learn the real names as
+        // they appear and keep them for the bench entries too.
+        moveNames: {}
       };
     }
     return proto.rooms[id];
@@ -565,6 +573,56 @@
           room(roomid);
           protoDirty = true;
         }
+        return;
+      case 'request':
+        // The one message that carries YOUR team: species, level, stats, moves,
+        // item, ability, tera. Without it the protocol reader has no `myTeam`,
+        // advice.js bails at its `!o.team.length` guard, and Damage and Switch
+        // sit on "Waiting for your active Pokemon" for the whole battle. That
+        // is right for a spectator, who has no team -- but it also silently
+        // cost two of three tabs to any PLAYER whose client reader failed.
+        //
+        // p[2] is JSON and comes from the server, but it is parsed defensively
+        // anyway: a throw here would take the whole socket tap down.
+        r = room(roomid);
+        try {
+          var rq = JSON.parse(p.slice(2).join('|'));
+          (rq && rq.active || []).forEach(function (slot) {
+            ((slot && slot.moves) || []).forEach(function (mv) {
+              if (mv && mv.id && mv.move) r.moveNames[mv.id] = mv.move;
+            });
+          });
+          var side = rq && rq.side;
+          if (side && side.pokemon && side.pokemon.length) {
+            r.myTeam = side.pokemon.map(function (sp) {
+              var det = parseDetails(sp.details || '');
+              var cond = String(sp.condition || '').split(' ')[0];
+              var hp = 0, maxhp = 0;
+              if (cond.indexOf('/') >= 0) {
+                hp = parseInt(cond.split('/')[0], 10) || 0;
+                maxhp = parseInt(cond.split('/')[1], 10) || 0;
+              }
+              return {
+                species: sp.details ? det.species : '',
+                level: det.level || 100,
+                stats: sp.stats || null,
+                maxhp: maxhp, hp: hp,
+                fainted: /\bfnt\b/.test(String(sp.condition || '')),
+                status: (String(sp.condition || '').split(' ')[1] || '').replace('fnt', ''),
+                boosts: {},
+                active: !!sp.active,
+                terastallized: (sp.terastallized || ''),
+                teraType: sp.teraType || '',
+                item: nameOf('items', sp.item),
+                ability: nameOf('abilities', sp.ability || sp.baseAbility),
+                moves: (sp.moves || []).map(function (m) {
+                  return r.moveNames[m] || nameOf('moves', m);
+                })
+              };
+            });
+            protoDirty = true;
+          }
+        } catch (e) { /* malformed request: keep the previous team */ }
         return;
       case 'gametype':
         // 'doubles', 'triples', 'multi', 'freeforall'. The damage calc only
@@ -797,6 +855,14 @@
         won: !!r.winner && !!proto.me && toId(r.winner) === proto.me,
         isReplay: false,
         focused: rid === focusedRoomId(),
+        myTeam: r.myTeam || [],
+        // content.js reaches the Damage and Switch tabs through myActives, not
+        // myTeam, so a team without them changes nothing on screen. |request|
+        // flags the active slots, which is exactly what doubles needs too.
+        myActives: (r.myTeam || []).filter(function (m) { return m.active; })
+          .map(function (m) { return Object.assign({}, m, { spectating: false }); }),
+        myActive: (r.myTeam || []).filter(function (m) { return m.active; })
+          .map(function (m) { return Object.assign({}, m, { spectating: false }); })[0] || null,
         near: collect(nearSide), far: collect(foeSide)
       });
     });

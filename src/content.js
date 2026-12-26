@@ -35,22 +35,49 @@
   // that has none — predictions come from the marginal model alone.
   var jointState = {};        // file -> 'loading' | 'ready' | 'none'
 
-  // The cosmetic-forme map is tiny, format-independent and needed before the
-  // first damage calc, so it loads once at startup rather than lazily.
-  var cosmeticLoaded = false;
+  // Two small, format-independent tables, both needed before the first render
+  // rather than lazily: the cosmetic-forme map (so the damage calc can build
+  // Vivillon-Modern) and the display-name map (so the protocol reader, which
+  // has no client dex, can show "Volt Switch" instead of "Voltswitch").
+  var sideTablesLoaded = false;
+  var NAMES = null;
   function ensureCosmetic() {
-    if (cosmeticLoaded) return;
-    cosmeticLoaded = true;
-    if (!globalThis.RSDamage || !chrome.runtime ||
-        typeof chrome.runtime.getURL !== 'function') return;
-    fetch(chrome.runtime.getURL('src/data/cosmetic-formes.json'))
-      .then(function (r) { if (!r.ok) throw new Error('no map'); return r.json(); })
-      .then(function (d) {
-        globalThis.RSDamage.setCosmeticFormes(d && d.formes);
-        lastRenderKey = '';
-        rerender();
-      })
-      .catch(function () { /* names stay unmapped; the calc degrades as before */ });
+    if (sideTablesLoaded) return;
+    sideTablesLoaded = true;
+    if (!chrome.runtime || typeof chrome.runtime.getURL !== 'function') return;
+    var grab = function (file) {
+      return fetch(chrome.runtime.getURL('src/data/' + file))
+        .then(function (r) { if (!r.ok) throw new Error('no ' + file); return r.json(); });
+    };
+    grab('cosmetic-formes.json').then(function (d) {
+      if (globalThis.RSDamage) globalThis.RSDamage.setCosmeticFormes(d && d.formes);
+      lastRenderKey = ''; rerender();
+    }).catch(function () { /* the calc degrades as it did before */ });
+    grab('display-names.json').then(function (d) {
+      NAMES = d || null;
+      lastRenderKey = ''; rerender();
+    }).catch(function () { /* ids stay title-cased */ });
+  }
+
+  /* A name the bridge could not resolve arrives title-cased from its id
+     ('Voltswitch'). Lower-casing and stripping gets the id back exactly, so
+     this is a lookup rather than a guess, and anything absent is left alone. */
+  function displayName(kind, name) {
+    if (!NAMES || !name) return name;
+    var table = NAMES[kind];
+    if (!table) return name;
+    return table[String(name).toLowerCase().replace(/[^a-z0-9]/g, '')] || name;
+  }
+
+  function nameTeam(team) {
+    return (team || []).map(function (m) {
+      if (!m) return m;
+      var c = Object.assign({}, m);
+      c.item = displayName('items', c.item);
+      c.ability = displayName('abilities', c.ability);
+      c.moves = (c.moves || []).map(function (mv) { return displayName('moves', mv); });
+      return c;
+    });
   }
 
   function ensureJoint(file) {
@@ -529,8 +556,8 @@
   }
 
   function myActivesOf(room) {
-    if (room.myActives && room.myActives.length) return room.myActives;
-    return room.myActive ? [room.myActive] : [];
+    if (room.myActives && room.myActives.length) return nameTeam(room.myActives);
+    return room.myActive ? nameTeam([room.myActive]) : [];
   }
 
   /**
@@ -664,7 +691,7 @@
       // being safe.
       switchInfo = A.switches({
         gen: gen, gameType: room.gameType, field: room.field,
-        team: room.myTeam || [],
+        team: nameTeam(room.myTeam || []),
         foes: foes.map(function (f) { return { vm: f, raw: f.raw }; }),
         foeVM: foes[0], foeRaw: foes[0].raw,
         damage: globalThis.RSDamage, speed: speedInfo
