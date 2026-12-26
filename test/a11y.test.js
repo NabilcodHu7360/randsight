@@ -318,7 +318,7 @@ window.__a11y = (function () {
 
     await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(350);
-    ok((await read()).selected === 'Survives?', 'ArrowRight again reaches Survives?');
+    ok((await read()).selected === 'Switch', 'ArrowRight again reaches Switch');
 
     await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(350);
@@ -326,7 +326,7 @@ window.__a11y = (function () {
 
     await page.keyboard.press('ArrowLeft');
     await page.waitForTimeout(350);
-    ok((await read()).selected === 'Survives?', 'ArrowLeft wraps the other way');
+    ok((await read()).selected === 'Switch', 'ArrowLeft wraps the other way');
 
     await page.keyboard.press('Home');
     await page.waitForTimeout(350);
@@ -334,7 +334,7 @@ window.__a11y = (function () {
 
     await page.keyboard.press('End');
     await page.waitForTimeout(350);
-    ok((await read()).selected === 'Survives?', 'End jumps to the last tab');
+    ok((await read()).selected === 'Switch', 'End jumps to the last tab');
 
     await page.keyboard.press('Home');
     await page.waitForTimeout(350);
@@ -488,7 +488,7 @@ window.__a11y = (function () {
     });
 
     const seenStates = {};
-    for (const tab of ['Sets', 'Damage', 'Survives?']) {
+    for (const tab of ['Sets', 'Damage', 'Switch']) {
       await page.evaluate(l => window.__harness.showTab(l), tab);
       await page.waitForTimeout(400);
       if (tab === 'Sets') { await page.evaluate(() => window.__harness.openAll()); await page.waitForTimeout(200); }
@@ -515,7 +515,7 @@ window.__a11y = (function () {
     });
 
     // The states carried by words as well as a glyph must still say them.
-    await page.evaluate(() => window.__harness.showTab('Survives?'));
+    await page.evaluate(() => window.__harness.showTab('Switch'));
     await page.waitForTimeout(350);
     const koWords = await page.evaluate(() =>
       [...document.querySelectorAll('#rs-body .rs-ko-yes, #rs-body .rs-ko-no')]
@@ -576,7 +576,7 @@ window.__a11y = (function () {
     ok(heads.every(h => h.label.indexOf(h.species) === 0),
       'and each begins with the species name shown on it, so the spoken name still matches the visible one');
 
-    await page.evaluate(() => window.__harness.showTab('Survives?'));
+    await page.evaluate(() => window.__harness.showTab('Switch'));
     await page.waitForTimeout(350);
     const swRows = await page.evaluate(() =>
       [...document.querySelectorAll('#rs-body .rs-row')].map(r => r.getAttribute('aria-label')));
@@ -637,7 +637,7 @@ window.__a11y = (function () {
       await page.waitForTimeout(150);
 
       let bad = [], worst = { ratio: 99 }, counted = 0, faded = [];
-      for (const tab of ['Sets', 'Damage', 'Survives?']) {
+      for (const tab of ['Sets', 'Damage', 'Switch']) {
         await page.evaluate(l => window.__harness.showTab(l), tab);
         await page.waitForTimeout(400);
         if (tab === 'Sets') {

@@ -15,11 +15,12 @@
   var uid = 0;
   function nextId(p) { uid += 1; return p + '-' + uid; }
 
-  // The id stays 'switch' -- it is persisted in chrome.storage and keys the
-  // saved tab -- but the label asks the question the tab actually answers.
-  // "Switch" named the action; "Survives?" names the answer, which is what a
-  // person is looking for mid-turn.
-  var TABS = [['sets', 'Sets'], ['damage', 'Damage'], ['switch', 'Survives?']];
+  // "Switch", not "Survives?". The tab does answer a survival question, but
+  // Showdown's own battle controls put a button labelled Switch in front of
+  // the player every turn (oldclient: >Switch<, name="chooseSwitch"), so that
+  // is already the word they hold for this decision. A more precise label that
+  // nobody is looking for is worse than the game's own vocabulary.
+  var TABS = [['sets', 'Sets'], ['damage', 'Damage'], ['switch', 'Switch']];
 
   // Themes are CSS-only: each id matches a block in overlay.css that sets the
   // semantic tokens, so adding one costs a block there and a row here. `light`
