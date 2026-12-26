@@ -32,6 +32,8 @@ const Q = new URLSearchParams(location.search);
 //   ?nanhp=1       our active has no numeric hp (the old "about NaN hits")
 //   ?spectate=1    no myPokemon: only what a spectator can see
 //   ?pos=off       seed a saved panel position from a much bigger monitor
+//   ?sashmulti=1   the same, but the attacker's best hit is MULTI-hit, which
+//                  breaks both: the first strike spends the Sash, the rest land
 //   ?sash=1        a full-HP Focus Sash holder, and a Sturdy one, both facing
 //                  a lethal roll; plus a slow holder of a +1 priority move
 // ---------------------------------------------------------------------------
@@ -43,7 +45,8 @@ const RQ = {
   nanhp: !!Q.get('nanhp'),
   spectate: !!Q.get('spectate'),
   pos: Q.get('pos') || '',
-  sash: !!Q.get('sash')
+  sash: !!Q.get('sash') || !!Q.get('sashmulti'),
+  sashmulti: !!Q.get('sashmulti')
 };
 
 // Passive recorder: what the page bridge actually posted, so a test can ask
@@ -267,6 +270,15 @@ if (RQ.unknownmon) {
 // Mamoswine is slower than the foe's active but carries Ice Shard, so the
 // bare speed triangle used to say "slower" in the one case where it is first.
 if (RQ.sash) {
+  // Pin the attacker to one whose best hit is a SINGLE strike. Focus Sash and
+  // Sturdy stop one strike and nothing more, so an attacker holding Dragon
+  // Darts tests the opposite case -- which is a real case, and ?sashmulti=1
+  // below covers it, but it is not this one.
+  farPokemon.forEach(p => { p._active = false; });
+  const sashFoe = farPokemon.find(p =>
+    p.speciesForme === (RQ.sashmulti ? 'Dragapult' : 'Gholdengo'));
+  if (sashFoe) { sashFoe._active = true; sashFoe.hp = 100; sashFoe.fainted = false; }
+
   [['Sunkern', 'Focus Sash', 'Chlorophyll'],
    ['Geodude', 'Leftovers', 'Sturdy']].forEach(function (row) {
     nearPokemon.push(mon({ speciesForme: row[0], name: row[0],

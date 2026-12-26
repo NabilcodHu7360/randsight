@@ -714,8 +714,16 @@
       damage: damage,
       speed: speedInfo,
       switches: switchInfo,
-      footLeft: info.file + (jointState[info.file] === 'ready' ? ' \u00b7 joint' : '') +
-        (room.source === 'protocol' ? ' \u00b7 fallback reader' : ''),
+      // The footer answers one question: can I trust what is above? So it
+      // names the format, then ONLY the things that are degraded. "joint" was
+      // printed on every healthy panel, which is the state that needs no
+      // words -- and it named an internal model rather than anything a player
+      // could act on. Its absence is what matters, and that now says so.
+      footLeft: info.file,
+      footFlags: [].concat(
+        jointState[info.file] === 'ready' ? [] : [{ t: 'approx sets', why: 'No joint table for this format: predictions come from the weaker marginal model.' }],
+        room.source === 'protocol' ? [{ t: 'reading the battle log', why: 'The client reader is unavailable, so the panel is parsing the battle stream instead.' }] : []
+      ),
       footRight: footRight
     });
   }

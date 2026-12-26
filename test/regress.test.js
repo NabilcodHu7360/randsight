@@ -212,7 +212,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(1500);
     const ctrlFoot = await ctrl.evaluate(() => window.__harness.foot());
     const ctrlCards = await ctrl.evaluate(() => document.querySelectorAll('#rs-panel .rs-mon').length);
-    ok(/fallback reader/.test(ctrlFoot || ''),
+    // The footer names only what is degraded, and this is a degraded state:
+    // the client object is gone, so the panel is parsing the socket instead.
+    ok(/reading the battle log/.test(ctrlFoot || ''),
       `with no client object the panel still works off the socket and says so: "${ctrlFoot}"`);
     ok(ctrlCards > 0, `the fallback really is driving the panel (${ctrlCards} cards)`);
     await ctrl.close();
@@ -239,7 +241,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const sources = log.filter(e => e.type === 'battles')
       .reduce((a, e) => a.concat(e.sources), []);
 
-    ok(foots.every(f => !/fallback reader/.test(f || '')),
+    ok(foots.every(f => !/reading the battle log/.test(f || '')),
       `across ${foots.length} ticks with socket frames arriving the panel never falls back ` +
       `to the cruder reader (footers seen: ${[...new Set(foots)].join(' | ')})`);
     ok(sources.length > 0 && sources.every(s => s === 'client'),
@@ -684,6 +686,37 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       `a slower Ice Shard holder is marked as moving first (speed cell: "${mamo && mamo.speed}")`);
 
     await p.close();
+  }
+
+  console.log('\n[14] A multi-hit move goes straight through Focus Sash');
+  {
+    // Sash and Sturdy stop ONE strike. Dragon Darts spends the Sash on its
+    // first hit and lands the second anyway, so a Sash holder facing it is
+    // dead and the panel must say so.
+    //
+    // This used to read "1 HP". calcAcrossItems dropped `hits` when it merged
+    // the item/ability variants, so advice.js saw worstHits = undefined, read
+    // it as 1, and credited the Sash against every multi-hit move in the game.
+    const page2 = await browser.newPage({ viewport: { width: 520, height: 1000 } });
+    await page2.goto(`http://127.0.0.1:${PORT}/test/harness.html?sashmulti=1`);
+    await page2.waitForFunction(() => window.__harness && window.__harness.ready(), { timeout: 20000 });
+    await page2.evaluate(() => window.__harness.showTab('Survives?'));
+    await page2.waitForTimeout(500);
+    const r = await page2.evaluate(() => {
+      const rows = [...document.querySelectorAll('#rs-body .rs-row')]
+        .map(x => x.textContent.replace(/\s+/g, ' ').trim());
+      return {
+        sash: rows.find(t => /Sunkern/.test(t)) || '',
+        sturdy: rows.find(t => /Geodude/.test(t)) || '',
+        attacker: (document.querySelector('.rs-matchup') || {}).textContent || ''
+      };
+    });
+    ok(/Dragapult/.test(r.attacker), `the attacker is the multi-hit one (${r.attacker.trim()})`);
+    ok(/KO/.test(r.sash) && !/1 HP/.test(r.sash),
+      `Focus Sash does NOT save against a 2-hit move ("${r.sash}")`);
+    ok(/KO/.test(r.sturdy) && !/1 HP/.test(r.sturdy),
+      `Sturdy does not either ("${r.sturdy}")`);
+    await page2.close();
   }
 
   server.close();

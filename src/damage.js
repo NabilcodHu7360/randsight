@@ -163,11 +163,40 @@
     } catch (e) { return null; }
   }
 
+  /**
+   * Damage as a percentage of max HP.
+   *
+   * @smogon/calc returns two different shapes. A single-strike move gives one
+   * flat array of 16 damage rolls. A MULTI-HIT move gives an array of those
+   * arrays, one per hit -- and they have to be SUMMED, because the move lands
+   * all of them in one turn.
+   *
+   * This used to read dmgArray[0] and dmgArray[last], then index into each,
+   * which on the nested shape produced "lowest roll of hit one" to "highest
+   * roll of the last hit" -- one hit's range, presented as the whole move.
+   * Measured, L80 Cloyster into Gholdengo:
+   *
+   *     Icicle Spear   shown 4-5%    actually 13-16%   (3 hits)
+   *     Dragon Darts   shown 6-7%    actually 11-13%   (2 hits)
+   *     Triple Axel    shown 3-11%   actually 20-23%   (3 hits, rising BP)
+   *
+   * Every multi-hit move in the game was understated by roughly its hit count,
+   * in the direction that says a lethal attack is survivable.
+   */
   function pctOf(dmgArray, maxHP) {
-    var lo = Array.isArray(dmgArray) ? dmgArray[0] : dmgArray;
-    var hi = Array.isArray(dmgArray) ? dmgArray[dmgArray.length - 1] : dmgArray;
-    if (Array.isArray(lo)) lo = lo[0];
-    if (Array.isArray(hi)) hi = hi[hi.length - 1];
+    var lo = 0, hi = 0;
+    if (Array.isArray(dmgArray) && Array.isArray(dmgArray[0])) {
+      for (var i = 0; i < dmgArray.length; i++) {
+        var h = dmgArray[i];
+        lo += h[0];
+        hi += h[h.length - 1];
+      }
+    } else if (Array.isArray(dmgArray)) {
+      lo = dmgArray[0];
+      hi = dmgArray[dmgArray.length - 1];
+    } else {
+      lo = hi = dmgArray;
+    }
     return { lo: (lo / maxHP) * 100, hi: (hi / maxHP) * 100 };
   }
 
@@ -230,6 +259,19 @@
         // Needed by the Switch tab's endure check: Focus Sash and Sturdy stop
         // ONE strike, so a multi-hit move goes straight through them.
         hits: move.hits || 1,
+        // '2-5' when the count is random and the number above assumes 3,
+        // '' when a single strike, 'N' when fixed. A 2-5 move really can land
+        // twice or five times, so the figure shown is a middle estimate and
+        // should not read as exact.
+        hitSpread: (function () {
+          try {
+            var dd = gen.moves.get(String(moveName).toLowerCase().replace(/[^a-z0-9]/g, ''));
+            var mh = dd && dd.multihit;
+            if (Array.isArray(mh)) return mh[0] + '\u2013' + mh[1];
+            if (mh && mh > 1) return String(mh);
+          } catch (e) { /* fall through */ }
+          return (move.hits && move.hits > 1) ? String(move.hits) : '';
+        }()),
         priority: move.priority || 0
       };
     } catch (e) {
@@ -395,6 +437,7 @@
     var swing = results.length > 1 ? (hiMax - hiMin) : 0;
     return {
       move: base.move, type: base.type, category: base.category,
+      hits: base.hits, hitSpread: base.hitSpread,
       loPct: lo, hiPct: hi, expected: expected,
       ko: (worst && worst.r.ko) || base.ko,
       desc: (worst && worst.r.desc) || base.desc,
@@ -469,26 +512,7 @@
     // probability, so this is the single most likely set.
     var foe = foeVariants[0].pokemon;
 
-    // Sanity check: the server told us our real stats, so if our reconstruction
-    // disagrees the assumed spread is wrong and the numbers can't be trusted.
     var statsWarning = null;
-    if (opts.mine.stats) {
-      var myBoosts = opts.mine.boosts || {};
-      var mismatched = ['atk', 'def', 'spa', 'spd', 'spe'].filter(function (k) {
-        if (typeof opts.mine.stats[k] !== 'number') return false;
-        // A stat with an active boost or drop is not comparable: the client
-        // reports the modified value while we compute the base one, so they
-        // differ by design. Intimidate alone made this fire on turn one of
-        // most doubles games, and a warning that cries wolf is worse than no
-        // warning — people stop reading it.
-        if (myBoosts[k]) return false;
-        return me.rawStats[k] !== opts.mine.stats[k];
-      });
-      if (mismatched.length) {
-        statsWarning = 'Stat reconstruction differs on ' + mismatched.join(', ') +
-          ' — damage numbers may be off.';
-      }
-    }
 
     // --- incoming: their predicted moves against us ------------------
     var incoming = [];
@@ -516,6 +540,39 @@
       outgoing.push(r);
     });
     outgoing.sort(function (a, b) { return b.hiPct - a.hiPct; });
+
+    // Sanity check: the server told us our real stats, so if our reconstruction
+    // disagrees, the assumed spread is wrong and the numbers cannot be trusted.
+    //
+    // Scoped to the stats that actually feed something on screen. def and spd
+    // carry the incoming rows and spe carries the speed line, but atk and spa
+    // only matter if you HAVE a move of that category -- and Random Battle sets
+    // routinely zero the attacking stat they never use, so a special attacker
+    // mismatched on atk every single time while every number shown was exact.
+    // That is the cry-wolf case the note below already warns about, and it was
+    // firing constantly.
+    if (opts.mine.stats) {
+      var myBoosts = opts.mine.boosts || {};
+      var used = { def: true, spd: true, spe: true };
+      outgoing.forEach(function (r) {
+        if (r.category === 'Physical') used.atk = true;
+        else if (r.category === 'Special') used.spa = true;
+      });
+      var mismatched = ['atk', 'def', 'spa', 'spd', 'spe'].filter(function (k) {
+        if (!used[k]) return false;
+        if (typeof opts.mine.stats[k] !== 'number') return false;
+        // A stat with an active boost or drop is not comparable: the client
+        // reports the modified value while we compute the base one, so they
+        // differ by design. Intimidate alone made this fire on turn one of
+        // most doubles games.
+        if (myBoosts[k]) return false;
+        return me.rawStats[k] !== opts.mine.stats[k];
+      });
+      if (mismatched.length) {
+        statsWarning = 'Stat reconstruction differs on ' + mismatched.join(', ') +
+          ' \u2014 damage numbers may be off.';
+      }
+    }
 
     // Two separate sentences: what we pinned down, and what we covered a range
     // for. Lumping them together read as jargon. This is one muted line under

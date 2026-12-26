@@ -828,6 +828,12 @@
     if (r.category === 'Physical' || r.category === 'Special') {
       nm.setAttribute('data-cat', r.category === 'Physical' ? 'phys' : 'spec');
     }
+    // A multi-hit move lands everything in one turn, and the percentage is the
+    // sum. Saying how many strikes make it up matters twice over: a 2-5 move's
+    // figure assumes three, so the real result swings either way; and Focus
+    // Sash and Sturdy stop exactly one strike, so anything above 1 goes
+    // straight through them.
+    if (r.hitSpread) nm.setAttribute('data-hits', '\u00d7' + r.hitSpread);
     row.appendChild(nm);
 
     var pctText = r.immune ? 'immune'
@@ -836,6 +842,9 @@
     row.appendChild(h('span', 'rs-dmg-pct', pctText));
 
     var spoken = r.move + ', ';
+    if (r.hitSpread) {
+      spoken += (/\u2013/.test(r.hitSpread) ? 'two to five hits, ' : r.hitSpread + ' hits, ');
+    }
     if (r.category === 'Physical' || r.category === 'Special') {
       spoken += r.category.toLowerCase() + ', ';
     }
@@ -1150,10 +1159,31 @@
     body.appendChild(out);
 
     var legend = h('div', 'rs-assumes');
-    legend.appendChild(h('div', null,
+    // Three different kinds of sentence used to sit here in one flat grey: a
+    // constant UI hint, a statement about THIS matchup's uncertainty, and an
+    // assumption the numbers rest on. The first is the least important and the
+    // only one that never changes, so it reads quietest; the other two are
+    // about whether to trust the table and are marked as such.
+    legend.appendChild(h('div', 'rs-legend-hint',
       'Bars show damage. Hover or Tab to a row for the KO chance.'));
-    if (d.itemNote) legend.appendChild(h('div', null, d.itemNote));
-    else if (d.assumes) legend.appendChild(h('div', null, 'Assumes ' + d.assumes));
+    if (d.itemNote) {
+      var note = h('div', 'rs-legend-note');
+      // Split on the marker so the legend's '±' is painted in the same colour
+      // as the markers it is explaining, instead of describing a symbol the
+      // reader then has to go and find.
+      var parts = String(d.itemNote).split('\u00b1');
+      note.appendChild(h('span', null, parts[0]));
+      if (parts.length > 1) {
+        // Deliberately NOT .rs-swing: that class is how the tests (and any
+        // future count) find the real markers on the rows, and a legend
+        // explaining them must not be mistaken for one.
+        note.appendChild(h('span', 'rs-swing-key', '\u00b1'));
+        note.appendChild(h('span', null, parts.slice(1).join('\u00b1')));
+      }
+      legend.appendChild(note);
+    } else if (d.assumes) {
+      legend.appendChild(h('div', 'rs-legend-note', 'Assumes ' + d.assumes));
+    }
     body.appendChild(legend);
   }
 
@@ -1247,7 +1277,17 @@
     renderEngagement(view.engagement);
 
     foot.textContent = '';
-    foot.appendChild(h('span', null, view.footLeft || ''));
+    var fl = h('span', null, view.footLeft || '');
+    // Degraded states earn a colour. Everything in this footer used to be the
+    // same grey, so "reading the battle log" -- which explains why two tabs
+    // may be quiet -- looked exactly like the format name beside it.
+    (view.footFlags || []).forEach(function (f) {
+      fl.appendChild(h('span', 'rs-foot-sep', ' \u00b7 '));
+      var b = h('span', 'rs-foot-flag', f.t);
+      if (f.why) b.setAttribute('title', f.why);
+      fl.appendChild(b);
+    });
+    foot.appendChild(fl);
     var right = h('span', null, view.footRight || '');
     foot.appendChild(right);
 

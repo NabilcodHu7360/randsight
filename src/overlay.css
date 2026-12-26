@@ -903,6 +903,17 @@
    enters textContent, and sized/coloured to clear AA at 10px -- --rs-fg-faint
    measured 3.78:1 here, because the row has a translucent damage bar behind
    it rather than the flat card ground. */
+/* Hit count, before the category. Multi-hit is a property of the move that
+   changes what the percentage MEANS, so it sits closer to the name than the
+   phys/spec qualifier does. */
+#rs-panel .rs-row-name[data-hits]::before {
+  content: attr(data-hits);
+  margin-left: var(--rs-s2);
+  font-size: var(--rs-t-sub);
+  color: var(--rs-warn);
+  font-weight: 600;
+}
+
 #rs-panel .rs-row-name[data-cat]::after {
   content: attr(data-cat);
   margin-left: var(--rs-s2);
@@ -924,3 +935,13 @@
 }
 .rs-cover-k { color: var(--rs-fg-faint); }
 .rs-cover-v { color: var(--rs-fg-dim); font-weight: 600; }
+
+/* Footer: the format name is neutral, a degraded state is not. */
+.rs-foot-sep { color: var(--rs-fg-faint); }
+.rs-foot-flag { color: var(--rs-warn); cursor: help; }
+
+/* The constant hint is the least important line in the panel and the only one
+   that never changes, so it sits a step below the notes about this matchup. */
+.rs-legend-hint { color: var(--rs-fg-faint); }
+.rs-legend-note { color: var(--rs-fg-dim); }
+.rs-swing-key { color: var(--rs-warn); font-weight: 600; }
