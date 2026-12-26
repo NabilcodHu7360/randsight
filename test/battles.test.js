@@ -167,7 +167,7 @@ const server = http.createServer((req, res) => {
     singles: 0, doubles: 0, turns: 0, snaps: 0,
     gameTypeWrong: [], genWrong: [], tierWrong: [],
     unbuildable: new Set(), ghosts: [], ppOverflow: [], slotOverflow: [],
-    noTeam: [], noActive: [], idNames: [], boostsSeen: 0, boostLines: 0, badBoost: []
+    noTeam: [], noActive: [], noActiveMid: [], endedWiped: 0, idNames: [], boostsSeen: 0, boostLines: 0, badBoost: []
   };
 
   for (const b of fixture.battles) {
@@ -177,10 +177,26 @@ const server = http.createServer((req, res) => {
     totals[b.kind]++;
 
     let snaps = 0;
-    for (const f of frames) {
-      await page.evaluate(fr => window.__push(fr), sockFrame(f));
+    // Sampled mid-battle as well as at the end. At the end a wiped team -- or a
+    // winner whose last Pokemon died to its own Life Orb recoil, which is how
+    // battle #1 finishes -- correctly has no living active, so the end is the
+    // one moment that proves nothing about whether actives are tracked.
+    // Several samples, not one: "both of ours just fainted and we owe the game
+    // a replacement" is a real state that any single frame can land in, and in
+    // one doubles battle the 60% mark does exactly that. The invariant is that
+    // actives are tracked at all, so one populated sample settles it.
+    const marks = [0.25, 0.5, 0.75].map(f => Math.floor(frames.length * f));
+    let everActive = false;
+    for (let fi = 0; fi < frames.length; fi++) {
+      await page.evaluate(fr => window.__push(fr), sockFrame(frames[fi]));
       snaps++;
+      if (marks.indexOf(fi) >= 0 && !everActive) {
+        const mp = await page.evaluate(() => window.__snap());
+        const mr = (mp || []).find(x => x.roomid === roomid);
+        if (mr && (mr.myActives || []).length) everActive = true;
+      }
     }
+    if (!everActive) totals.noActiveMid.push(`${b.format}/${b.seed[0]}`);
     const payload = await page.evaluate(() => window.__snap());
     totals.snaps += snaps;
 
@@ -197,7 +213,13 @@ const server = http.createServer((req, res) => {
     // advice.js bails on its `!o.team.length` guard and Damage and Switch sit
     // on "Waiting for your active Pokemon" for the entire battle.
     if (!room.myTeam || !room.myTeam.length) totals.noTeam.push(`${b.format}/${b.seed[0]}`);
-    if (!room.myActives || !room.myActives.length) totals.noActive.push(`${b.format}/${b.seed[0]}`);
+    // An empty myActives is only a fault if something of ours is still standing.
+    if (!room.myActives || !room.myActives.length) {
+      const slots = (room.myTeam || []).filter(x => x && x.active);
+      const allDown = slots.length > 0 && slots.every(x => x.fainted);
+      if (!allDown) totals.noActive.push(`${b.format}/${b.seed[0]}`);
+      else totals.endedWiped++;
+    }
     (room.myTeam || []).forEach(mon => {
       (mon.moves || []).forEach(mv => {
         // 'Voltswitch' instead of 'Volt Switch': a move id title-cased because
@@ -262,8 +284,13 @@ const server = http.createServer((req, res) => {
   console.log('\n[3] |request| gives the panel your own team');
   ok(totals.noTeam.length === 0,
     `myTeam populated in all 20${totals.noTeam.length ? ' -> ' + totals.noTeam.slice(0, 3).join(', ') : ''}`);
+  ok(totals.noActiveMid.length === 0,
+    `myActives populated mid-battle in all 20 (Damage/Switch read this, not myTeam)` +
+    (totals.noActiveMid.length ? ' -> ' + totals.noActiveMid.slice(0, 3).join(', ') : ''));
   ok(totals.noActive.length === 0,
-    `myActives populated in all 20 (Damage/Switch read this, not myTeam)${totals.noActive.length ? ' -> ' + totals.noActive.slice(0, 3).join(', ') : ''}`);
+    `and at the end it is empty only where every active slot has fainted ` +
+    `(${totals.endedWiped} of 20 finish that way)` +
+    (totals.noActive.length ? ' -> ' + totals.noActive.slice(0, 3).join(', ') : ''));
   ok(totals.idNames.length > 0,
     `display-names.json can resolve the ids the bridge emits (${totals.idNames.length} resolved, e.g. ${(totals.idNames[0] || '').split(' -> ').join(' -> ')})`);
 

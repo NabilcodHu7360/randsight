@@ -449,6 +449,24 @@
     return proto.rooms[id];
   }
 
+  /* |request| is a snapshot taken at the moment the server asked us to choose.
+     The faint that follows arrives on its own line, and nothing refreshed the
+     snapshot until the NEXT request -- so between the two, a Pokemon that had
+     just died still read as our healthy active. The Damage tab went on
+     computing the matchup against it. The protocol mons carry the live state,
+     so overlay it here rather than leaving each reader to remember. */
+  function freshTeam(r) {
+    return (r.myTeam || []).map(function (m) {
+      var live = m.nick && r.mons[(m.side || '') + '|' + m.nick];
+      if (!live) return m;
+      if (!live.fainted && !(live.hp === 0)) return m;
+      var c = Object.assign({}, m);
+      c.fainted = true;
+      c.hp = 0;
+      return c;
+    });
+  }
+
   function mon(r, side, nick) {
     var key = side + '|' + nick;
     if (!r.mons[key]) {
@@ -614,8 +632,14 @@
                 hp = parseInt(cond.split('/')[0], 10) || 0;
                 maxhp = parseInt(cond.split('/')[1], 10) || 0;
               }
+              var ident0 = String(sp.ident || '');
               return {
                 species: sp.details ? det.species : '',
+                // Kept so the live protocol state can be matched back to this
+                // entry later: |request| is a snapshot, and the faint that
+                // follows it arrives on its own line.
+                nick: ident0.indexOf(': ') >= 0 ? ident0.split(': ')[1] : '',
+                side: ident0.split(':')[0].replace(/[a-z]$/, ''),
                 level: det.level || 100,
                 stats: sp.stats || null,
                 maxhp: maxhp, hp: hp,
@@ -994,11 +1018,11 @@
         won: !!r.winner && !!proto.me && toId(r.winner) === proto.me,
         isReplay: false,
         focused: rid === focusedRoomId(),
-        myTeam: r.myTeam || [],
+        myTeam: freshTeam(r),
         // content.js reaches the Damage and Switch tabs through myActives, not
         // myTeam, so a team without them changes nothing on screen. |request|
         // flags the active slots, which is exactly what doubles needs too.
-        myActives: (r.myTeam || []).filter(function (m) { return m.active; })
+        myActives: freshTeam(r).filter(function (m) { return m.active && !m.fainted; })
           .map(function (m) { return Object.assign({}, m, { spectating: false }); }),
         myActive: (r.myTeam || []).filter(function (m) { return m.active; })
           .map(function (m) { return Object.assign({}, m, { spectating: false }); })[0] || null,

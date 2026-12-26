@@ -555,9 +555,33 @@
     return foeActivesOf(cards)[0] || null;
   }
 
+  /* Foes were always filtered by `active && !fainted`; our own side never was.
+     Between a faint and the replacement being sent in -- a real window, with a
+     |request| in it asking the player to choose -- the Damage tab went on
+     computing "Enamorus-Therian vs Carbink" against a Pokemon that was already
+     dead, and the comparison did the same. */
   function myActivesOf(room) {
-    if (room.myActives && room.myActives.length) return nameTeam(room.myActives);
-    return room.myActive ? nameTeam([room.myActive]) : [];
+    // An EMPTY myActives is an answer, not a missing one: it is what "your
+    // last Pokemon just fainted" looks like. Falling through to the singular
+    // myActive on empty put the dead one straight back on screen, which is how
+    // the Damage tab went on reading "Enamorus-Therian vs Carbink" after
+    // Carbink had fainted -- with the array beside it correctly empty.
+    var list = Array.isArray(room.myActives) ? room.myActives
+      : (room.myActive ? [room.myActive] : []);
+    return nameTeam(list.filter(function (p) { return p && !p.fainted; }));
+  }
+
+  /** Did we have an active that has just fainted, with nothing sent in yet? */
+  function awaitingReplacement(room) {
+    // myTeam is the one list that carries both flags and is refreshed with the
+    // live protocol state. myActive is a stale singular snapshot and was the
+    // source of the original bug, so it is not consulted here at all.
+    var team = room.myTeam || [];
+    var slots = team.filter(function (p) { return p && p.active; });
+    if (!slots.length) return '';
+    var dead = slots.filter(function (p) { return p.fainted; });
+    if (!dead.length || dead.length < slots.length) return '';
+    return dead[0].species || 'Your Pokemon';
   }
 
   /**
@@ -570,7 +594,16 @@
     }
     var foes = foeActivesOf(cards);
     var mine = myActivesOf(room);
-    if (!mine.length) return { available: false, reason: 'Waiting for your active Pokemon.' };
+    if (!mine.length) {
+      var downed = awaitingReplacement(room);
+      return {
+        available: false,
+        reason: downed
+          ? downed + ' fainted. Send one in and the matchup comes back \u2014 ' +
+            'the Switch tab ranks who survives.'
+          : 'Waiting for your active Pokemon.'
+      };
+    }
     if (!foes.length) return { available: false, reason: 'Waiting for an opposing Pokemon to switch in.' };
 
     // Every pairing that is actually on the field, so the UI can offer them.
@@ -677,12 +710,18 @@
     var foes = foeActivesOf(cards);
     var mine = myActivesOf(room);
     var speedInfo = null, switchInfo = null;
-    if (A && foes.length && mine.length) {
+    /* Switch is at its most useful in the one state that used to blank it: your
+       active has fainted and the game is asking you to send something in. The
+       whole tab hung off `mine.length`, so the ranking of who survives
+       disappeared exactly when it was the only question on screen. It needs the
+       team and their actives, not ours. */
+    var myTeamNamed = nameTeam(room.myTeam || []);
+    if (A && foes.length && myTeamNamed.length) {
       // The speed line belongs to the pairing the Damage tab is showing.
       var pairIdx = damage && damage.pairKey ? damage.pairKey.split(':') : ['0', '0'];
       var speedMine = mine[+pairIdx[0]] || mine[0];
       var speedFoe = foes[+pairIdx[1]] || foes[0];
-      speedInfo = A.speed({
+      if (speedMine) speedInfo = A.speed({
         gen: gen, mine: speedMine, foeVM: speedFoe,
         foeRaw: speedFoe.raw, field: room.field
       });
@@ -691,7 +730,7 @@
       // being safe.
       switchInfo = A.switches({
         gen: gen, gameType: room.gameType, field: room.field,
-        team: nameTeam(room.myTeam || []),
+        team: myTeamNamed,
         foes: foes.map(function (f) { return { vm: f, raw: f.raw }; }),
         foeVM: foes[0], foeRaw: foes[0].raw,
         damage: globalThis.RSDamage, speed: speedInfo
@@ -706,7 +745,7 @@
     // balance -- a base-108 attacker at L77 and a base-80 one at L88 compare
     // very differently from their base rows.
     var compare = null;
-    if (mine.length && foes.length && globalThis.RSDamage && globalThis.RSDamage.ready()) {
+    compareBlock: if (foes.length && globalThis.RSDamage && globalThis.RSDamage.ready()) {
       /* Which two are being compared is the user's choice, not slot A against
          slot A. Taking mine[0] vs foes[0] was fine in singles by accident and
          wrong in doubles by default: four actives, one pairing shown, nothing
@@ -721,10 +760,27 @@
       var myTeamAll = nameTeam(room.myTeam || []);
       if (!myTeamAll.length) myTeamAll = mine;
       var theirAll = cards.slice();
+      if (!myTeamAll.length) break compareBlock;
 
       var pIdx = (damage && damage.pairKey ? damage.pairKey.split(':') : ['0', '0']);
-      var defN = (mine[+pIdx[0]] || mine[0] || {});
+      var defN = (mine[+pIdx[0]] || mine[0] || null);
       var defF = (foes[+pIdx[1]] || foes[0] || {});
+      /* Your active just fainted and you owe the game a replacement. Rather
+         than compare nothing -- or worse, go on comparing the corpse -- default
+         to the one the Switch tab is recommending, so the panel already shows
+         the matchup you are about to choose. The picker still moves off it. */
+      if (!defN) {
+        var rec = (switchInfo && switchInfo.rows || []).filter(function (r) {
+          return !r.fainted && r.survives;
+        })[0] || (switchInfo && switchInfo.rows || []).filter(function (r) {
+          return !r.fainted;
+        })[0];
+        var byName = rec && myTeamAll.filter(function (p) {
+          return p.species === rec.species;
+        })[0];
+        defN = byName || myTeamAll.filter(function (p) { return !p.fainted; })[0] || null;
+      }
+      if (!defN) break compareBlock;
       var kOf = function (p) { return String(p.ident || p.key || p.species || ''); };
 
       function resolve(list, picked, fallback) {
