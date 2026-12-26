@@ -403,6 +403,30 @@ const server = http.createServer((req, res) => {
         'and its stats are recomputed, not carried over: HP ' +
         before.hp + ' -> ' + after.hp);
 
+      // The panel is resizable, and the row is six buttons wide whatever the
+      // width. Narrow is where it breaks: names ellipsize, but nothing may
+      // spill past the edge or force the body to scroll sideways.
+      for (const w of [320, 420, 560]) {
+        await page3.evaluate(ww => { document.getElementById('rs-panel').style.width = ww + 'px'; }, w);
+        await page3.waitForTimeout(220);
+        const fit = await page3.evaluate(() => {
+          const panel = document.getElementById('rs-panel').getBoundingClientRect();
+          const body = document.getElementById('rs-body');
+          let spill = 0;
+          document.querySelectorAll('.rs-pick .rs-pick-b').forEach(x => {
+            const q = x.getBoundingClientRect();
+            if (q.right > panel.right + 0.5 || q.left < panel.left - 0.5) spill++;
+          });
+          return { spill, hScroll: body.scrollWidth > body.clientWidth + 1 };
+        });
+        ok(fit.spill === 0 && !fit.hScroll,
+          'at ' + w + 'px the picker stays inside the panel' +
+          (fit.spill ? ' -- ' + fit.spill + ' button(s) spill' : '') +
+          (fit.hScroll ? ' -- body scrolls sideways' : ''));
+      }
+      await page3.evaluate(() => { document.getElementById('rs-panel').style.width = ''; });
+      await page3.waitForTimeout(200);
+
       const beforeF = after;
       const theirCount = await page3.evaluate(
         () => document.querySelectorAll('.rs-pick')[1].querySelectorAll('.rs-pick-b').length);

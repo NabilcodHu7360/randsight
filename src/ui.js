@@ -1028,15 +1028,16 @@
        cannot see it. */
     function pickRow(entries, label, stateKey) {
       if (!entries || entries.length < 2) return;
+      // The tag sits ABOVE the row rather than beside it. Inline it cost 42px
+      // of the 404 available, which is the difference between a name that fits
+      // and one that truncates: at 64px a button holds every randbats name but
+      // the longest few, at 60px it holds half of them.
+      var tag = h('div', 'rs-pick-t', stateKey === 'cmpN' ? 'Yours' : 'Theirs');
+      tag.setAttribute('aria-hidden', 'true');
+      wrap.appendChild(tag);
       var row = h('div', 'rs-pick');
       row.setAttribute('role', 'group');
       row.setAttribute('aria-label', label);
-      // Two rows of sprites with nothing to tell them apart is a riddle. The
-      // tag uses the same words as the kit sections below, so the eye links
-      // the picked sprite to the column it drives.
-      var tag = h('span', 'rs-pick-t', stateKey === 'cmpN' ? 'Yours' : 'Theirs');
-      tag.setAttribute('aria-hidden', 'true');
-      row.appendChild(tag);
       entries.forEach(function (e) {
         var b = h('button', 'rs-pick-b' +
           (e.on ? ' rs-pick-on' : '') + (e.fainted ? ' rs-pick-out' : ''));
@@ -1046,14 +1047,16 @@
         // sprite covers it; if the sprite never arrives -- blocked host, slow
         // link, a forme with no image -- the letters are what is left, which
         // beats a row of identical blanks.
-        var abbr = h('span', 'rs-pick-ab', String(e.species || '?').slice(0, 3));
-        abbr.setAttribute('aria-hidden', 'true');
-        b.appendChild(abbr);
+        // No abbreviation under the sprite. It existed only because nothing
+        // else named the entry; the name below does that properly, and three
+        // letters beside the full word is just the same thing said worse.
+        var box = h('span', 'rs-pick-box');
+        b.appendChild(box);
         if (e.icon && /^[-a-zA-Z0-9_:;.,#()%\/?&=+'"\s]*$/.test(e.icon) && e.icon.length < 400) {
           var ico = h('span', 'rs-pick-ico');
           ico.setAttribute('aria-hidden', 'true');
           ico.setAttribute('style', e.icon);
-          b.appendChild(ico);
+          box.appendChild(ico);
         } else if (e.spriteUrl) {
           var img = document.createElement('img');
           img.className = 'rs-pick-img';
@@ -1061,15 +1064,21 @@
           img.setAttribute('aria-hidden', 'true');
           img.addEventListener('error', function () { img.remove(); });
           img.src = e.spriteUrl;
-          b.appendChild(img);
+          box.appendChild(img);
         }
         // "in now" is worth saying out loud: with the bench reachable, which
         // of these is actually on the field stops being obvious.
         if (e.active) {
           var dot = h('span', 'rs-pick-live');
           dot.setAttribute('aria-hidden', 'true');
-          b.appendChild(dot);
+          box.appendChild(dot);
         }
+        // A sprite is only recognisable if you already know the species, and
+        // randbats draws on hundreds. The name is what makes the row readable
+        // to someone who does not.
+        var nm = h('span', 'rs-pick-nm', e.species || '?');
+        nm.setAttribute('aria-hidden', 'true');
+        b.appendChild(nm);
         b.setAttribute('aria-label', e.species +
           (e.level ? ' level ' + e.level : '') +
           (e.active ? ', on the field' : '') +

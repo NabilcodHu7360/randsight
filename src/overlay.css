@@ -1204,16 +1204,39 @@ button.rs-rost:hover { background: var(--rs-bg-3); }
 .rs-pick + .rs-pick { padding-bottom: var(--rs-s3); }
 
 .rs-pick-b {
-  position: relative;
-  width: 38px;
-  height: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 68px;
   padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+/* The frame is the sprite box, not the whole button: the name sits outside it
+   so a long one can run the full width without stretching the picture. */
+.rs-pick-box {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 30px;
   border: 1px solid var(--rs-line);
   border-radius: var(--rs-r-sm);
   background: var(--rs-quant-bed);
-  cursor: pointer;
 }
-.rs-pick-b:hover { border-color: var(--rs-fg-dim); }
+.rs-pick-nm {
+  max-width: 100%;
+  font-size: 9px;
+  line-height: 1.15;
+  color: var(--rs-fg-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rs-pick-b:hover .rs-pick-box { border-color: var(--rs-fg-dim); }
 .rs-pick-ico, .rs-pick-img {
   position: absolute;
   inset: 0;
@@ -1224,22 +1247,8 @@ button.rs-rost:hover { background: var(--rs-bg-3); }
   background-position: center;
   background-repeat: no-repeat;
 }
-/* Sits under the sprite and is covered by it. What is left when no sprite
-   arrives, rather than a row of identical empty boxes. */
-.rs-pick-ab {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 9px;
-  letter-spacing: .02em;
-  color: var(--rs-fg-dim);
-}
 .rs-pick-t {
-  flex: 0 0 auto;
-  align-self: center;
-  width: 42px;
+  padding-bottom: var(--rs-s1);
   font-size: var(--rs-t-sub);
   text-transform: uppercase;
   letter-spacing: .04em;
@@ -1247,11 +1256,12 @@ button.rs-rost:hover { background: var(--rs-bg-3); }
 }
 /* Chosen is marked twice: the ring, and the check below it. A ring alone is
    colour doing the work on its own. */
-.rs-pick-on {
+.rs-pick-on .rs-pick-box {
   border-color: var(--rs-known);
   box-shadow: inset 0 0 0 1px var(--rs-known);
 }
-.rs-pick-on::after {
+.rs-pick-on .rs-pick-nm { color: var(--rs-known); font-weight: 650; }
+.rs-pick-on .rs-pick-box::after {
   content: '\2713';
   position: absolute;
   right: 1px;
@@ -1278,13 +1288,14 @@ button.rs-rost:hover { background: var(--rs-bg-3); }
    and the strike is the cue that survives without either. */
 .rs-pick-out .rs-pick-ico,
 .rs-pick-out .rs-pick-img { opacity: .4; filter: grayscale(1); }
-.rs-pick-out .rs-pick-ab {
+.rs-pick-out .rs-pick-nm {
   color: var(--rs-fg-dim);
   text-decoration: line-through;
 }
-.rs-pick-out { border-style: dashed; }
+.rs-pick-out .rs-pick-box { border-style: dashed; }
 
-.rs-pick-b:focus-visible {
+.rs-pick-b:focus-visible { outline: none; }
+.rs-pick-b:focus-visible .rs-pick-box {
   outline: 2px solid var(--rs-known);
   outline-offset: -3px;
 }
