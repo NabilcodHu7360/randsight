@@ -635,8 +635,13 @@
 
     if (vm.unsupported) {
       b.appendChild(h('div', 'rs-note', vm.unsupported));
-      card.appendChild(b);
-      return card;
+      // Fall through rather than return: with no set data there are no
+      // predictions to draw, but anything the battle revealed is still worth
+      // showing and is more certain than a prediction would have been.
+      if (!(vm.moves && vm.moves.length)) {
+        card.appendChild(b);
+        return card;
+      }
     }
 
     // Anything effectively settled becomes one muted line of plain text at the

@@ -424,7 +424,17 @@
   }
 
   function room(id) {
-    if (!proto.rooms[id]) proto.rooms[id] = { id: id, players: {}, mons: {}, turn: -1, ended: false };
+    if (!proto.rooms[id]) {
+      proto.rooms[id] = {
+        id: id, players: {}, mons: {}, turn: -1, ended: false,
+        // Read off the wire, not guessed. Showdown sends all three at battle
+        // start (sim/battle.ts: 'gametype', 'gen', 'tier'). These used to be
+        // hardcoded 'singles' / 0 / '' at the payload, which meant the damage
+        // calc treated every spectated doubles battle as singles and overstated
+        // spread moves by about a third -- Earthquake 258 instead of 192.
+        gameType: 'singles', gen: 0, tier: ''
+      };
+    }
     return proto.rooms[id];
   }
 
@@ -555,6 +565,20 @@
           room(roomid);
           protoDirty = true;
         }
+        return;
+      case 'gametype':
+        // 'doubles', 'triples', 'multi', 'freeforall'. The damage calc only
+        // needs to know it is not singles for the spread modifier to apply.
+        r = room(roomid);
+        if (p[2]) { r.gameType = String(p[2]).trim().toLowerCase(); protoDirty = true; }
+        return;
+      case 'gen':
+        r = room(roomid);
+        if (p[2] && +p[2] > 0) { r.gen = +p[2]; protoDirty = true; }
+        return;
+      case 'tier':
+        r = room(roomid);
+        if (p[2]) { r.tier = String(p[2]).trim(); protoDirty = true; }
         return;
       case 'player':
         r = room(roomid);
@@ -767,7 +791,8 @@
 
       payloads.push({
         source: 'protocol',
-        roomid: rid, tier: '', gen: 0, gameType: 'singles',
+        roomid: rid, tier: r.tier || '', gen: r.gen || 0,
+        gameType: r.gameType || 'singles',
         turn: r.turn, ended: r.ended, winner: r.winner || '',
         won: !!r.winner && !!proto.me && toId(r.winner) === proto.me,
         isReplay: false,

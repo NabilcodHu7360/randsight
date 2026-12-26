@@ -81,7 +81,10 @@ function ok(cond, msg) {
   console.log('\n[3] Joint tables ship and are reachable from the page');
   {
     const dataDir = path.join(EXT, 'src', 'data');
-    const files = fs.existsSync(dataDir) ? fs.readdirSync(dataDir).filter(f => f.endsWith('.json')) : [];
+    const allData = fs.existsSync(dataDir) ? fs.readdirSync(dataDir).filter(f => f.endsWith('.json')) : [];
+    // src/data holds two kinds of file now: the per-format joint tables, and
+    // the format-independent cosmetic-forme map. Only the former is a table.
+    const files = allData.filter(f => f.startsWith('joint-'));
     ok(files.length > 0, `${files.length} joint table(s) bundled: ${files.map(f => f.replace(/^joint-|\.json$/g, '')).join(', ')}`);
     // A format we claim to support but have no table for silently runs the
     // weaker marginal model. That gap is invisible in the UI, so assert it here.
@@ -92,6 +95,18 @@ function ok(cond, msg) {
     const missing = claimed.filter(f => !have.has(f));
     ok(missing.length === 0,
       `every supported format has a joint table (${claimed.length} formats${missing.length ? ', missing ' + missing.join(', ') : ''})`);
+
+    // The cosmetic map is what stops Vivillon-Modern and 104 others throwing
+    // in the damage calc, so it has to actually ship and actually parse.
+    const cosPath = path.join(dataDir, 'cosmetic-formes.json');
+    ok(fs.existsSync(cosPath), 'cosmetic-formes.json is bundled');
+    if (fs.existsSync(cosPath)) {
+      const cos = JSON.parse(fs.readFileSync(cosPath, 'utf8'));
+      const n = Object.keys(cos.formes || {}).length;
+      ok(n > 50, `cosmetic-formes.json maps ${n} formes`);
+      ok(cos.formes['Vivillon-Modern'] === 'Vivillon', 'Vivillon-Modern maps to Vivillon');
+      ok(!cos.formes['Rotom-Wash'], 'Rotom-Wash is not mapped (it is a real forme, not cosmetic)');
+    }
 
     const war = JSON.stringify(mf.web_accessible_resources || []);
     ok(/src\/data/.test(war), 'src/data is declared web-accessible so the content script can fetch it');

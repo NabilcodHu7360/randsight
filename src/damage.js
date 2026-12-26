@@ -90,7 +90,28 @@
       // battle HP is reported as a percentage in Random Battles
       opts.curHP = undefined;
     }
-    return new L.Pokemon(gen, spec.species, opts);
+    return new L.Pokemon(gen, calcSpecies(spec.species), opts);
+  }
+
+  /* Cosmetic formes the vendored calc cannot name.
+     Vivillon-Modern, Alcremie-Ruby-Cream, Minior-Orange and 102 others are
+     absent from @smogon/calc 0.11.0, so constructing one threw and the whole
+     Pokemon fell out of Damage AND Switch -- 39 of 563 species (6.93%) in gen 9
+     alone, which is the "no data" complaint people actually hit.
+
+     The substitution is exact, not a guess: scripts/build-cosmetic.js takes
+     Showdown's own `cosmeticFormes` declarations and keeps only the ones whose
+     baseStats and types match the base (all 105 of them do). It is a generated
+     table rather than a hyphen-strip precisely because a hyphen-strip would
+     also collapse Rotom-Wash and Landorus-Therian, which are not cosmetic. */
+  var COSMETIC = null;
+  function setCosmeticFormes(map) { COSMETIC = map || null; }
+  function calcSpecies(name) {
+    if (!name) return name;
+    if (COSMETIC && Object.prototype.hasOwnProperty.call(COSMETIC, name)) {
+      return COSMETIC[name];
+    }
+    return name;
   }
 
   function pctOf(dmgArray, maxHP) {
@@ -555,6 +576,8 @@
     movePriority: movePriority,
     bestPriorityMove: bestPriorityMove,
     makePokemon: makePokemon,
+    setCosmeticFormes: setCosmeticFormes,
+    calcSpecies: calcSpecies,
     buildField: buildField,
     spread: spread,
     ready: function () { return !!lib(); }

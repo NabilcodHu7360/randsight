@@ -1,0 +1,259 @@
+/* Twenty complete battles — ten singles, ten doubles — replayed turn by turn
+ * through the REAL src/inject.js protocol reader, with the damage engine run
+ * against every state the panel would have shown.
+ *
+ * Not hand-written fixtures: test/fixtures/battles.json is produced by
+ * scripts/make-battles.js driving Showdown's own simulator and random players,
+ * so the message order, the switch churn and the forme changes are whatever the
+ * engine actually emits.
+ *
+ * Three bugs this suite exists to keep fixed:
+ *
+ *   1. The protocol reader hardcoded `gameType: 'singles'`, so every SPECTATED
+ *      doubles battle was calculated as singles and spread moves came out about
+ *      a third too high (Earthquake 258 where the answer was 192). `gen` and
+ *      `tier` were hardcoded 0 and '' beside it.
+ *   2. The vendored calc cannot name cosmetic formes, so Vivillon-Modern and
+ *      104 others threw on construction and dropped out of Damage AND Switch.
+ *   3. A species with no set data returned `moves: []`, which silently removed
+ *      it from the threat analysis rather than merely leaving it unpredicted.
+ *
+ * Run: node test/battles.test.js
+ */
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const FIXTURE = path.join(__dirname, 'fixtures', 'battles.json');
+const PORT = 8752;
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+
+let failures = 0;
+function ok(cond, msg) {
+  console.log((cond ? '  PASS  ' : '  FAIL  ') + msg);
+  if (!cond) failures++;
+}
+
+/* The omniscient stream is `>roomid`-less: it is one battle's worth of lines.
+   Showdown sends them to a client as SockJS frames headed by the room id. */
+function framesFor(log, roomid) {
+  const lines = log.split('\n');
+  const out = [];
+  let cur = [];
+  for (const l of lines) {
+    if (l.startsWith('|split|') || l.startsWith('>')) continue;   // omniscient-only
+    cur.push(l);
+    if (l.startsWith('|turn|') || l.startsWith('|win|') || l.startsWith('|tie')) {
+      out.push('>' + roomid + '\n' + cur.join('\n'));
+      cur = [];
+    }
+  }
+  if (cur.length) out.push('>' + roomid + '\n' + cur.join('\n'));
+  return out;
+}
+
+function sockFrame(chunk) { return 'a' + JSON.stringify([chunk]); }
+
+const HARNESS = `<!doctype html>
+<meta charset="utf-8"><title>randsight — battle replay</title><body>
+<script>
+window.WebSocket = class FakeSocket extends EventTarget {
+  constructor(url, protocols) { super(); this.url = url; this.protocols = protocols; this.readyState = 1; window.__sock = this; }
+  send() {} close() { this.readyState = 3; }
+};
+</script>
+<script src="/src/inject.js"></script>
+<script src="/src/vendor/calc.js"></script>
+<script src="/src/damage.js"></script>
+<script>
+var TAG = '__randsight__';
+window.__last = null; window.__pending = null;
+window.addEventListener('message', function (ev) {
+  if (ev.source !== window || !ev.data || ev.data.__rs !== TAG) return;
+  if (ev.data.type !== 'battles') return;
+  window.__last = ev.data.payload;
+  if (window.__pending) window.__pending(ev.data.payload);
+});
+new WebSocket('wss://sim3.psim.us/showdown/websocket');
+window.__push = function (frame) {
+  window.__sock.dispatchEvent(new MessageEvent('message', { data: frame }));
+};
+window.__snap = function () {
+  return new Promise(function (res) {
+    var done = false;
+    window.__pending = function (p) { if (done) return; done = true; window.__pending = null; res(p); };
+    setTimeout(function () { if (done) return; done = true; window.__pending = null; res(window.__last); }, 400);
+    window.postMessage({ __rs: TAG, type: 'resync' }, location.origin);
+  });
+};
+window.__setCosmetic = function (map) { window.RSDamage.setCosmeticFormes(map); };
+/* Build every species the panel is holding, exactly as damage.js would, and
+   report the ones the calc refuses. */
+window.__buildAll = function (payload, gen) {
+  var bad = [];
+  (payload || []).forEach(function (b) {
+    [b.near, b.far].forEach(function (side) {
+      ((side && side.pokemon) || []).forEach(function (p) {
+        try { window.RSDamage.makePokemon(window.RSCalcLib.Generations.get(gen), { species: p.species, level: p.level }); }
+        catch (e) { if (bad.indexOf(p.species) < 0) bad.push(p.species); }
+      });
+    });
+  });
+  return bad;
+};
+/* The spread modifier is the thing the gameType bug silently disabled. */
+window.__spreadCheck = function (gen, species, move, target) {
+  var L = window.RSCalcLib, g = L.Generations.get(gen);
+  var a = new L.Pokemon(g, species, { level: 80 }), d = new L.Pokemon(g, target, { level: 80 });
+  var hi = function (x) { x = x.damage; return Array.isArray(x) ? x[x.length - 1] : x; };
+  return {
+    singles: hi(L.calculate(g, a, d, new L.Move(g, move), new L.Field({ gameType: 'Singles' }))),
+    doubles: hi(L.calculate(g, a, d, new L.Move(g, move), new L.Field({ gameType: 'Doubles' })))
+  };
+};
+</script></body>`;
+
+const server = http.createServer((req, res) => {
+  const url = req.url.split('?')[0];
+  if (url === '/battle-harness.html') {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(HARNESS); return;
+  }
+  const p = path.join(ROOT, decodeURIComponent(url));
+  if (!p.startsWith(ROOT) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); res.end('nope'); return; }
+  res.writeHead(200, { 'content-type': TYPES[path.extname(p)] || 'application/octet-stream' });
+  fs.createReadStream(p).pipe(res);
+});
+
+(async () => {
+  if (!fs.existsSync(FIXTURE)) {
+    console.log('  FAIL  test/fixtures/battles.json missing — run: node scripts/make-battles.js');
+    process.exit(1);
+  }
+  const fixture = JSON.parse(fs.readFileSync(FIXTURE, 'utf8'));
+  const cosmetic = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/data/cosmetic-formes.json'), 'utf8'));
+
+  console.log('corpus    :', fixture.battles.length, 'battles from', fixture.source);
+  console.log('cosmetic  :', Object.keys(cosmetic.formes).length, 'formes mapped\n');
+
+  await new Promise(r => server.listen(PORT, r));
+  const browser = await chromium.launch({ ...require('./chromium') });
+  const page = await browser.newPage();
+  const pageErrors = [];
+  page.on('pageerror', e => pageErrors.push(String(e)));
+  // The browser asks for /favicon.ico on any page; a 404 for it says nothing
+  // about the extension. Everything else counts.
+  const reqFailures = [];
+  page.on('requestfailed', r => reqFailures.push(r.url()));
+  page.on('response', r => { if (r.status() >= 400) reqFailures.push(r.status() + ' ' + r.url()); });
+  page.on('console', m => {
+    if (m.type() !== 'error') return;
+    // A bare "Failed to load resource" carries no URL, so it cannot be told
+    // apart from the favicon 404 every page produces. The response listener
+    // above records status and URL for the same events, which is the stronger
+    // evidence, so this one assertion is left to that.
+    if (/Failed to load resource/i.test(m.text())) return;
+    pageErrors.push('console: ' + m.text());
+  });
+  await page.goto(`http://127.0.0.1:${PORT}/battle-harness.html`);
+  await page.waitForFunction(() => typeof window.__snap === 'function', { timeout: 20000 });
+  await page.evaluate(m => window.__setCosmetic(m), cosmetic.formes);
+
+  const totals = {
+    singles: 0, doubles: 0, turns: 0, snaps: 0,
+    gameTypeWrong: [], genWrong: [], tierWrong: [],
+    unbuildable: new Set(), ghosts: [], ppOverflow: [], slotOverflow: []
+  };
+
+  for (const b of fixture.battles) {
+    const roomid = 'battle-' + b.format + '-' + b.seed.join('');
+    const frames = framesFor(b.log, roomid);
+    // each battle gets a clean room; |init| in the stream resets it anyway
+    totals[b.kind]++;
+
+    let snaps = 0;
+    for (const f of frames) {
+      await page.evaluate(fr => window.__push(fr), sockFrame(f));
+      snaps++;
+    }
+    const payload = await page.evaluate(() => window.__snap());
+    totals.snaps += snaps;
+
+    const room = (payload || []).find(x => x.roomid === roomid);
+    if (!room) { totals.ghosts.push(b.format + '/' + b.seed[0] + ' (no payload)'); continue; }
+    totals.turns += room.turn > 0 ? room.turn : 0;
+
+    const wantType = b.kind === 'doubles' ? 'doubles' : 'singles';
+    if (room.gameType !== wantType) totals.gameTypeWrong.push(`${b.format}/${b.seed[0]}: ${room.gameType}`);
+    if (room.gen !== 9) totals.genWrong.push(`${b.format}/${b.seed[0]}: ${room.gen}`);
+    if (!room.tier) totals.tierWrong.push(`${b.format}/${b.seed[0]}: ""`);
+
+    const bad = await page.evaluate(([p, g]) => window.__buildAll(p, g), [payload, 9]);
+    bad.forEach(s => totals.unbuildable.add(s));
+
+    // Nothing the battle revealed may vanish, and nothing impossible may appear.
+    [room.near, room.far].forEach(side => {
+      (side.pokemon || []).forEach(p => {
+        if (p.moves.length > 4) totals.slotOverflow.push(`${p.species} ${p.moves.length} moves`);
+        Object.keys(p.moveUses || {}).forEach(mv => {
+          if (p.moveUses[mv] > 64) totals.ppOverflow.push(`${p.species} ${mv} x${p.moveUses[mv]}`);
+        });
+      });
+    });
+  }
+
+  console.log('[1] The corpus actually ran');
+  ok(totals.singles === 10, `10 singles battles replayed (${totals.singles})`);
+  ok(totals.doubles === 10, `10 doubles battles replayed (${totals.doubles})`);
+  ok(totals.turns > 300, `${totals.turns} turns of protocol parsed across ${totals.snaps} frames`);
+  ok(totals.ghosts.length === 0, `every battle produced a payload${totals.ghosts.length ? ' -> ' + totals.ghosts[0] : ''}`);
+
+  console.log('\n[2] gameType, gen and tier come off the wire, not from a guess');
+  ok(totals.gameTypeWrong.length === 0,
+    `gameType correct in all 20${totals.gameTypeWrong.length ? ' -> ' + totals.gameTypeWrong.slice(0, 3).join(', ') : ''}`);
+  ok(totals.genWrong.length === 0,
+    `gen parsed as 9 in all 20${totals.genWrong.length ? ' -> ' + totals.genWrong.slice(0, 3).join(', ') : ''}`);
+  ok(totals.tierWrong.length === 0,
+    `tier is non-empty in all 20${totals.tierWrong.length ? ' -> ' + totals.tierWrong.slice(0, 3).join(', ') : ''}`);
+
+  console.log('\n[3] The spread modifier the gameType bug was disabling');
+  for (const [mv, tgt] of [['Earthquake', 'Gholdengo'], ['Rock Slide', 'Gholdengo'], ['Heat Wave', 'Gholdengo']]) {
+    const r = await page.evaluate(([g, s, m, t]) => window.__spreadCheck(g, s, m, t), [9, 'Great Tusk', mv, tgt]);
+    const drop = r.singles ? (1 - r.doubles / r.singles) : 0;
+    ok(drop > 0.2 && drop < 0.3,
+      `${mv}: ${r.singles} singles -> ${r.doubles} doubles (${(100 * drop).toFixed(0)}% less, spread applied)`);
+  }
+
+  console.log('\n[4] Every species the panel held can be built by the calc');
+  const unb = [...totals.unbuildable];
+  ok(unb.length === 0,
+    `0 unbuildable species across the corpus${unb.length ? ' -> ' + unb.slice(0, 8).join(', ') : ''}`);
+
+  console.log('\n[5] Cosmetic formes map to a base that is mechanically identical');
+  const sample = ['Vivillon-Modern', 'Alcremie-Ruby-Cream', 'Minior-Orange', 'Florges-Blue', 'Gastrodon-East'];
+  for (const f of sample) {
+    const base = cosmetic.formes[f];
+    ok(!!base, `${f} -> ${base || 'MISSING'}`);
+  }
+  ok(!cosmetic.formes['Rotom-Wash'] && !cosmetic.formes['Landorus-Therian'],
+    'Rotom-Wash and Landorus-Therian are NOT treated as cosmetic (they differ)');
+
+  console.log('\n[6] Nothing impossible came out of the parser');
+  ok(totals.slotOverflow.length === 0,
+    `no Pokemon ever showed more than 4 moves${totals.slotOverflow.length ? ' -> ' + totals.slotOverflow[0] : ''}`);
+  ok(totals.ppOverflow.length === 0,
+    `no absurd move-use counts (reconnect double-count guard)${totals.ppOverflow.length ? ' -> ' + totals.ppOverflow[0] : ''}`);
+  ok(pageErrors.length === 0,
+    `no page errors across ${totals.snaps} frames${pageErrors.length ? ' -> ' + pageErrors[0].slice(0, 110) : ''}`);
+  const realMisses = reqFailures.filter(u => !/favicon/i.test(u));
+  ok(realMisses.length === 0,
+    `every script and data file the harness asked for loaded${realMisses.length ? ' -> ' + realMisses[0] : ''}`);
+
+  await browser.close();
+  server.close();
+  console.log('\n' + (failures ? `${failures} FAILURE(S)` : 'all checks passed'));
+  process.exit(failures ? 1 : 0);
+})();

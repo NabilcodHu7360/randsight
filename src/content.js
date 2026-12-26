@@ -35,6 +35,24 @@
   // that has none — predictions come from the marginal model alone.
   var jointState = {};        // file -> 'loading' | 'ready' | 'none'
 
+  // The cosmetic-forme map is tiny, format-independent and needed before the
+  // first damage calc, so it loads once at startup rather than lazily.
+  var cosmeticLoaded = false;
+  function ensureCosmetic() {
+    if (cosmeticLoaded) return;
+    cosmeticLoaded = true;
+    if (!globalThis.RSDamage || !chrome.runtime ||
+        typeof chrome.runtime.getURL !== 'function') return;
+    fetch(chrome.runtime.getURL('src/data/cosmetic-formes.json'))
+      .then(function (r) { if (!r.ok) throw new Error('no map'); return r.json(); })
+      .then(function (d) {
+        globalThis.RSDamage.setCosmeticFormes(d && d.formes);
+        lastRenderKey = '';
+        rerender();
+      })
+      .catch(function () { /* names stay unmapped; the calc degrades as before */ });
+  }
+
   function ensureJoint(file) {
     if (jointState[file]) return;
     if (!globalThis.RSJoint || !chrome.runtime || typeof chrome.runtime.getURL !== 'function') {
@@ -304,8 +322,21 @@
         vm.unsupported = p.species + ' could be ' + torn.join(' or ') +
           ' here, and nothing revealed yet says which. Sets differ between them.';
       } else {
-        vm.unsupported = 'No randbats data for ' + p.species + ' in this format.';
+        vm.unsupported = 'No set data for ' + p.species + ' in this format.';
       }
+      // Degrade, do not give up. What the battle has actually SHOWN does not
+      // depend on the set tables, and it is stronger evidence than anything the
+      // model outputs: a revealed move is a fact, not an estimate. This path
+      // used to return `moves: []`, which did more than blank the card --
+      // advice.js reads vm.moves, so the Pokemon silently dropped out of the
+      // Damage and Switch analysis entirely and stopped counting as a threat.
+      vm.observedOnly = true;
+      vm.moves = (p.moves || []).map(function (name) {
+        return { name: name, prob: 1, revealed: true };
+      });
+      if (p.item && !p.itemLost) vm.items = [{ name: p.item, prob: 1, revealed: true }];
+      if (p.ability) vm.abilities = [{ name: p.ability, prob: 1, revealed: true }];
+      if (p.terastallized) vm.teraTypes = [{ name: p.terastallized, prob: 1, revealed: true }];
       return vm;
     }
 
@@ -605,6 +636,7 @@
     }
 
     ensureJoint(info.file);
+    ensureCosmetic();
 
     var wantNear = settings.side === 'near';
     var sides = pickSides(room, wantNear);
