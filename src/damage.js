@@ -114,6 +114,55 @@
     return name;
   }
 
+  var TYPES = ['Normal', 'Fire', 'Water', 'Electric', 'Grass', 'Ice', 'Fighting',
+    'Poison', 'Ground', 'Flying', 'Psychic', 'Bug', 'Rock', 'Ghost', 'Dragon',
+    'Dark', 'Steel', 'Fairy'];
+
+  /**
+   * What this Pokemon takes from each attacking type, right now.
+   *
+   * The damage rows already answer "how hard do MY moves hit" far better than
+   * a multiplier can, because they carry stats, items and abilities. What they
+   * cannot answer is the coverage question -- "nothing I have dents this, what
+   * would?" -- because a move you do not own has no row.
+   *
+   * Tera is the reason this cannot be read off a species list: Terastallizing
+   * replaces the defensive typing outright, so a Tera Ghost Gholdengo stops
+   * being Steel/Ghost and becomes mono-Ghost, losing eight resistances and two
+   * immunities at once. Anything precomputed goes stale the moment it happens.
+   *
+   * Returns null rather than guessing when the dex cannot place the species.
+   */
+  function defensiveProfile(gen, species, teraType) {
+    var L = lib();
+    if (!L || !gen || !species) return null;
+    try {
+      var types;
+      if (teraType) {
+        types = [teraType];
+      } else {
+        var sp = gen.species.get(String(calcSpecies(species)).toLowerCase().replace(/[^a-z0-9]/g, ''));
+        if (!sp || !sp.types || !sp.types.length) return null;
+        types = sp.types;
+      }
+      var out = { types: types.slice(), weak: [], resist: [], immune: [], tera: !!teraType };
+      for (var i = 0; i < TYPES.length; i++) {
+        var atk = TYPES[i], mult = 1;
+        for (var j = 0; j < types.length; j++) {
+          var e = gen.types.get(String(atk).toLowerCase());
+          var f = e && e.effectiveness ? e.effectiveness[types[j]] : 1;
+          mult *= (f === undefined || f === null) ? 1 : f;
+        }
+        if (mult === 0) out.immune.push({ type: atk, x: 0 });
+        else if (mult > 1) out.weak.push({ type: atk, x: mult });
+        else if (mult < 1) out.resist.push({ type: atk, x: mult });
+      }
+      out.weak.sort(function (a, b) { return b.x - a.x || a.type.localeCompare(b.type); });
+      out.resist.sort(function (a, b) { return a.x - b.x || a.type.localeCompare(b.type); });
+      return out;
+    } catch (e) { return null; }
+  }
+
   function pctOf(dmgArray, maxHP) {
     var lo = Array.isArray(dmgArray) ? dmgArray[0] : dmgArray;
     var hi = Array.isArray(dmgArray) ? dmgArray[dmgArray.length - 1] : dmgArray;
@@ -525,6 +574,13 @@
       available: true,
       incomingVerdict: verdictFor(incoming, opts.mine.maxhp ? Math.round((opts.mine.hp / opts.mine.maxhp) * 100) : 100, true),
       outgoingVerdict: verdictFor(outgoing, opts.foeVM.hpPct, false),
+      // What they take from every type, so the panel can answer the one
+      // question the damage rows cannot: a move you do not own has no row,
+      // so "nothing I have dents this -- what would?" is unanswerable from
+      // the table alone. Computed after Tera, because Terastallizing
+      // replaces the defensive typing outright.
+      foeProfile: defensiveProfile(gen, opts.foeVM.species,
+        (opts.foeRaw && opts.foeRaw.terastallized) || ''),
       foe: { species: opts.foeRaw.species, level: baseFoeSpec.level, hpPct: opts.foeVM.hpPct },
       mine: {
         species: opts.mine.species, level: opts.mine.level,
@@ -575,6 +631,7 @@
     calcAcrossItems: calcAcrossItems,
     calcMove: calcMove,
     movePriority: movePriority,
+    defensiveProfile: defensiveProfile,
     bestPriorityMove: bestPriorityMove,
     makePokemon: makePokemon,
     setCosmeticFormes: setCosmeticFormes,

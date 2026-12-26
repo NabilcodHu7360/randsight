@@ -1121,6 +1121,32 @@
     var outList = rowList('Your moves, damage to them');
     d.outgoing.forEach(function (r) { outList.appendChild(dmgRow(r, false)); });
     out.appendChild(outList);
+
+    // The coverage line. Only worth the row when your own moves are all
+    // middling -- if something already hits hard, what WOULD hit hard is
+    // noise. 45% of their HP is roughly "this is a real answer".
+    if (d.foeProfile && d.foeProfile.weak.length) {
+      var best = 0;
+      d.outgoing.forEach(function (r) { if (!r.immune && r.hiPct > best) best = r.hiPct; });
+      if (best < 45) {
+        var pf = d.foeProfile;
+        var line = h('div', 'rs-cover');
+        var lead = pf.tera ? 'Tera ' + pf.types[0] + ' \u2014 weak to ' : 'Weak to ';
+        line.appendChild(h('span', 'rs-cover-k', lead));
+        line.appendChild(h('span', 'rs-cover-v', pf.weak.map(function (w) {
+          return w.type + (w.x > 2 ? ' \u00d7' + w.x : '');
+        }).join(', ')));
+        if (pf.immune.length) {
+          line.appendChild(h('span', 'rs-cover-k', ' \u00b7 immune to '));
+          line.appendChild(h('span', 'rs-cover-v', pf.immune.map(function (i) { return i.type; }).join(', ')));
+        }
+        line.setAttribute('aria-label',
+          (pf.tera ? 'Terastallized to ' + pf.types[0] + '. ' : '') +
+          'Weak to ' + pf.weak.map(function (w) { return w.type; }).join(', ') +
+          (pf.immune.length ? '. Immune to ' + pf.immune.map(function (i) { return i.type; }).join(', ') : ''));
+        out.appendChild(line);
+      }
+    }
     body.appendChild(out);
 
     var legend = h('div', 'rs-assumes');

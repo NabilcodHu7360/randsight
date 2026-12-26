@@ -911,3 +911,16 @@
   letter-spacing: .02em;
   text-transform: uppercase;
 }
+
+/* Coverage line: what would hurt them, shown only when nothing you own does.
+   Reads as a footnote, not a measurement -- it is about moves you do not
+   have, so it must not compete with the damage rows above it. */
+.rs-cover {
+  margin-top: var(--rs-s3);
+  padding-top: var(--rs-s3);
+  border-top: 1px solid var(--rs-line);
+  font-size: var(--rs-t-sub);
+  line-height: 1.45;
+}
+.rs-cover-k { color: var(--rs-fg-faint); }
+.rs-cover-v { color: var(--rs-fg-dim); font-weight: 600; }

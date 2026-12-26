@@ -456,6 +456,41 @@ async function load(page, qs) {
   });
   await page.locator('#rs-panel').screenshot({ path: path.join(ROOT, 'docs', 'damage-tab.png') });
 
+
+  console.log('\n[13] The coverage line answers what the damage rows cannot');
+  {
+    // A move you do not own has no row, so "nothing I have dents this -- what
+    // would?" is unanswerable from the table alone. The line only earns its
+    // space when nothing you own already hits hard.
+    await page.evaluate(() => window.__harness.showTab('Damage'));
+    await page.waitForTimeout(400);
+    const strong = await page.evaluate(() => {
+      const pcts = [...document.querySelectorAll('.rs-row.rs-dmg .rs-dmg-pct')]
+        .map(e => parseFloat((e.textContent.split('\u2013')[1] || '0')) || 0);
+      return { best: Math.max(0, ...pcts), cover: !!document.querySelector('.rs-cover') };
+    });
+    ok(strong.best >= 45 ? !strong.cover : strong.cover,
+      `best outgoing ${strong.best}% -> coverage line ${strong.cover ? 'shown' : 'hidden'} (threshold 45%)`);
+
+    const prof = await page.evaluate(() => {
+      const D = window.RSDamage, gen = window.RSCalcLib.Generations.get(9);
+      const plain = D.defensiveProfile(gen, 'Gholdengo', '');
+      const tera = D.defensiveProfile(gen, 'Gholdengo', 'Ghost');
+      return {
+        plainTypes: plain.types.join('/'),
+        plainWeak: plain.weak.map(w => w.type).join(','),
+        teraTypes: tera.types.join('/'),
+        teraWeak: tera.weak.map(w => w.type).join(','),
+        quadWeak: D.defensiveProfile(gen, 'Vivillon', '').weak.filter(w => w.x === 4).map(w => w.type)
+      };
+    });
+    ok(prof.plainTypes === 'Steel/Ghost' && prof.plainWeak === 'Dark,Fire,Ghost,Ground',
+      `Gholdengo [${prof.plainTypes}] weak to ${prof.plainWeak}`);
+    ok(prof.teraTypes === 'Ghost' && prof.teraWeak === 'Dark,Ghost',
+      `Tera Ghost replaces the typing outright: [${prof.teraTypes}] weak to ${prof.teraWeak}`);
+    ok(prof.quadWeak.join(',') === 'Rock', `4x weaknesses are kept and marked (Vivillon: ${prof.quadWeak})`);
+  }
+
   await browser.close();
   server.close();
   console.log('\n' + (failures ? `${failures} FAILURE(S)` : 'all checks passed'));
