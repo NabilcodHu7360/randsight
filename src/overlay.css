@@ -1189,3 +1189,102 @@ button.rs-rost:hover { background: var(--rs-bg-3); }
   font-size: var(--rs-t-sub);
   color: var(--rs-fg-dim);
 }
+
+/* ---------------- who is being compared ----------------
+   Two rows, one per side. The same control serves singles and doubles:
+   singles has one obvious pick a side, doubles has four actives and this is
+   what says which two are on screen instead of leaving it to slot order.
+   Both rows reach the bench, so a switch can be weighed before it is made. */
+.rs-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rs-s2);
+  padding-bottom: var(--rs-s2);
+}
+.rs-pick + .rs-pick { padding-bottom: var(--rs-s3); }
+
+.rs-pick-b {
+  position: relative;
+  width: 38px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--rs-line);
+  border-radius: var(--rs-r-sm);
+  background: var(--rs-quant-bed);
+  cursor: pointer;
+}
+.rs-pick-b:hover { border-color: var(--rs-fg-dim); }
+.rs-pick-ico, .rs-pick-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+/* Sits under the sprite and is covered by it. What is left when no sprite
+   arrives, rather than a row of identical empty boxes. */
+.rs-pick-ab {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  letter-spacing: .02em;
+  color: var(--rs-fg-dim);
+}
+.rs-pick-t {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 42px;
+  font-size: var(--rs-t-sub);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--rs-fg-faint);
+}
+/* Chosen is marked twice: the ring, and the check below it. A ring alone is
+   colour doing the work on its own. */
+.rs-pick-on {
+  border-color: var(--rs-known);
+  box-shadow: inset 0 0 0 1px var(--rs-known);
+}
+.rs-pick-on::after {
+  content: '\2713';
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  font-size: 9px;
+  line-height: 1;
+  color: var(--rs-known);
+  text-shadow: 0 0 2px var(--rs-bg);
+}
+/* On the field. With the bench reachable this stops being obvious. */
+.rs-pick-live {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--rs-known);
+}
+/* Fainted. NOT opacity on the button: that fades the abbreviation with it,
+   which measured 2.01:1 -- the same opacity-carrying-meaning fault the v1.5
+   round removed from the cards and this round already removed from the roster
+   badge and the damage rows. The sprite dims, the text is demoted by colour,
+   and the strike is the cue that survives without either. */
+.rs-pick-out .rs-pick-ico,
+.rs-pick-out .rs-pick-img { opacity: .4; filter: grayscale(1); }
+.rs-pick-out .rs-pick-ab {
+  color: var(--rs-fg-dim);
+  text-decoration: line-through;
+}
+.rs-pick-out { border-style: dashed; }
+
+.rs-pick-b:focus-visible {
+  outline: 2px solid var(--rs-known);
+  outline-offset: -3px;
+}

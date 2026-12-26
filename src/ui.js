@@ -1022,6 +1022,75 @@
     if (!c || !c.mine.stats || !c.theirs.stats) return;
     var wrap = h('div', 'rs-cmp');
 
+    /* The picker. One row per side, each a list of buttons, so a keyboard
+       reaches it the same way it reaches the tabs. The chosen one is marked by
+       colour AND a check, because colour alone carries meaning to nobody who
+       cannot see it. */
+    function pickRow(entries, label, stateKey) {
+      if (!entries || entries.length < 2) return;
+      var row = h('div', 'rs-pick');
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', label);
+      // Two rows of sprites with nothing to tell them apart is a riddle. The
+      // tag uses the same words as the kit sections below, so the eye links
+      // the picked sprite to the column it drives.
+      var tag = h('span', 'rs-pick-t', stateKey === 'cmpN' ? 'Yours' : 'Theirs');
+      tag.setAttribute('aria-hidden', 'true');
+      row.appendChild(tag);
+      entries.forEach(function (e) {
+        var b = h('button', 'rs-pick-b' +
+          (e.on ? ' rs-pick-on' : '') + (e.fainted ? ' rs-pick-out' : ''));
+        b.type = 'button';
+        b.setAttribute('aria-pressed', e.on ? 'true' : 'false');
+        // An empty box names nothing. The abbreviation sits underneath and the
+        // sprite covers it; if the sprite never arrives -- blocked host, slow
+        // link, a forme with no image -- the letters are what is left, which
+        // beats a row of identical blanks.
+        var abbr = h('span', 'rs-pick-ab', String(e.species || '?').slice(0, 3));
+        abbr.setAttribute('aria-hidden', 'true');
+        b.appendChild(abbr);
+        if (e.icon && /^[-a-zA-Z0-9_:;.,#()%\/?&=+'"\s]*$/.test(e.icon) && e.icon.length < 400) {
+          var ico = h('span', 'rs-pick-ico');
+          ico.setAttribute('aria-hidden', 'true');
+          ico.setAttribute('style', e.icon);
+          b.appendChild(ico);
+        } else if (e.spriteUrl) {
+          var img = document.createElement('img');
+          img.className = 'rs-pick-img';
+          img.alt = '';
+          img.setAttribute('aria-hidden', 'true');
+          img.addEventListener('error', function () { img.remove(); });
+          img.src = e.spriteUrl;
+          b.appendChild(img);
+        }
+        // "in now" is worth saying out loud: with the bench reachable, which
+        // of these is actually on the field stops being obvious.
+        if (e.active) {
+          var dot = h('span', 'rs-pick-live');
+          dot.setAttribute('aria-hidden', 'true');
+          b.appendChild(dot);
+        }
+        b.setAttribute('aria-label', e.species +
+          (e.level ? ' level ' + e.level : '') +
+          (e.active ? ', on the field' : '') +
+          (e.fainted ? ', fainted' : '') +
+          (e.on ? ', being compared' : ''));
+        b.title = e.species + (e.active ? ' (in now)' : '') + (e.fainted ? ' (fainted)' : '');
+        b.addEventListener('click', function () {
+          state[stateKey] = e.key;
+          // content.js rebuilds from this: a different pick is a different
+          // calculation, not a redraw of the same numbers.
+          if (onPersist) onPersist(state);
+        });
+        row.appendChild(b);
+      });
+      wrap.appendChild(row);
+    }
+    if (c.roster) {
+      pickRow(c.roster.mine, 'Your Pokemon to compare', 'cmpN');
+      pickRow(c.roster.theirs, 'Their Pokemon to compare', 'cmpF');
+    }
+
     var head = h('div', 'rs-cmp-head');
     head.appendChild(h('span', 'rs-cmp-who', c.mine.species +
       (c.mine.level ? ' L' + c.mine.level : '')));

@@ -707,7 +707,54 @@
     // very differently from their base rows.
     var compare = null;
     if (mine.length && foes.length && globalThis.RSDamage && globalThis.RSDamage.ready()) {
-      var myA = mine[0], foeA = foes[0];
+      /* Which two are being compared is the user's choice, not slot A against
+         slot A. Taking mine[0] vs foes[0] was fine in singles by accident and
+         wrong in doubles by default: four actives, one pairing shown, nothing
+         on screen saying which.
+
+         Two rows, one per side, rather than a grid of pairings or two designs:
+         singles is then the same control with one obvious pick on each side,
+         and the rows reach the BENCH as well, so "can my Blissey come in on
+         that" is answerable before it ever steps out. The Damage tab keeps its
+         own actives-only pairing, because "if they attack" only has meaning
+         between two Pokemon that are actually on the field. */
+      var myTeamAll = nameTeam(room.myTeam || []);
+      if (!myTeamAll.length) myTeamAll = mine;
+      var theirAll = cards.slice();
+
+      var pIdx = (damage && damage.pairKey ? damage.pairKey.split(':') : ['0', '0']);
+      var defN = (mine[+pIdx[0]] || mine[0] || {});
+      var defF = (foes[+pIdx[1]] || foes[0] || {});
+      var kOf = function (p) { return String(p.ident || p.key || p.species || ''); };
+
+      function resolve(list, picked, fallback) {
+        var want = String(picked || '');
+        for (var i = 0; i < list.length; i++) {
+          if (kOf(list[i]) === want && !list[i].fainted) return list[i];
+        }
+        for (var j = 0; j < list.length; j++) {
+          if (kOf(list[j]) === kOf(fallback)) return list[j];
+        }
+        return fallback;
+      }
+      var myA = resolve(myTeamAll, uiState.cmpN, defN);
+      var foeA = resolve(theirAll, uiState.cmpF, defF);
+
+      function rosterOf(list, chosen, isMine) {
+        return list.slice(0, isMine ? 6 : 6).map(function (p) {
+          return {
+            key: kOf(p),
+            species: p.species || '?',
+            level: p.level || 0,
+            active: !!p.active,
+            fainted: !!p.fainted,
+            icon: p.icon || '',
+            spriteUrl: p.spriteUrl || ('https://play.pokemonshowdown.com/sprites/gen5/' +
+              String(p.species || '').toLowerCase().replace(/[^a-z0-9-]+/g, '') + '.png'),
+            on: kOf(p) === kOf(chosen)
+          };
+        });
+      }
       var wantC = { items: [], abilities: [], moves: [] };
       var myItem = myA.item ? [{ name: myA.item, prob: 1, revealed: true }] : [];
       var myAbil = myA.ability ? [{ name: myA.ability, prob: 1, revealed: true }] : [];
@@ -767,7 +814,14 @@
           types: themE.types, tera: themE.tera, transformed: themE.transformed,
           items: foeA.items || [], abilities: foeA.abilities || []
         },
-        speed: speedInfo
+        speed: speedInfo,
+        roster: {
+          mine: rosterOf(myTeamAll, myA, true),
+          theirs: rosterOf(theirAll, foeA, false),
+          // Doubles is the case the picker exists for, but it earns its place
+          // in singles too by reaching the bench.
+          doubles: room.gameType === 'doubles'
+        }
       };
     }
 

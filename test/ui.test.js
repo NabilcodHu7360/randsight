@@ -352,6 +352,9 @@ const server = http.createServer((req, res) => {
       (withCmp.assumes ? ' -- it is still there' : ''));
 
     const noCmp = await page3.evaluate(() => {
+      // The capture wrapper records EVERY render, this synthetic one included,
+      // so keep the real view before overwriting it.
+      window.__goodView = JSON.parse(JSON.stringify(window.__lastView));
       window.RSUI.render(Object.assign({}, window.__lastView, { compare: null }));
       return {
         block: !!document.querySelector('.rs-cmp'),
@@ -362,6 +365,58 @@ const server = http.createServer((req, res) => {
     ok(noCmp.assumes,
       'and the "Assumes ..." line comes back, so degraded paths still say what they guessed' +
       (noCmp.assumes ? '' : ' -- it was lost'));
+    /* The picker's whole contract: a click has to RECOMPUTE, not just move a
+       ring. The pick is read by content.js, so a bench Pokemon's stats have to
+       be built fresh -- which is also why this cannot be checked by looking at
+       the button's class. */
+    {
+      // The check above deliberately rendered with compare:null; put the real
+      // view back before measuring the picker.
+      await page3.evaluate(() => window.RSUI.render(window.__goodView));
+      await page3.waitForTimeout(400);
+      const readHead = () => page3.evaluate(() => {
+        const h = document.querySelector('.rs-cmp-head');
+        const rows = [...document.querySelectorAll('.rs-cmp-row')];
+        return {
+          mine: h.children[0].textContent,
+          theirs: h.children[2].textContent,
+          hp: rows.length ? rows[0].children[0].textContent : '',
+          types: document.querySelector('.rs-cmp-types').children[0].textContent
+        };
+      });
+      const rows = await page3.evaluate(() => document.querySelectorAll('.rs-pick').length);
+      ok(rows === 2, 'the comparison offers a row of your side and a row of theirs (' + rows + ')');
+
+      const before = await readHead();
+      const mineCount = await page3.evaluate(
+        () => document.querySelectorAll('.rs-pick')[0].querySelectorAll('.rs-pick-b').length);
+      ok(mineCount > 1, 'your row reaches past the active Pokemon (' + mineCount + ' entries)');
+
+      await page3.evaluate(() =>
+        document.querySelectorAll('.rs-pick')[0].querySelectorAll('.rs-pick-b')[1].click());
+      await page3.waitForTimeout(700);
+      const after = await readHead();
+      ok(after.mine !== before.mine,
+        'picking a different Pokemon of yours changes who is compared: ' +
+        before.mine + ' -> ' + after.mine);
+      ok(after.hp !== before.hp && after.hp !== '',
+        'and its stats are recomputed, not carried over: HP ' +
+        before.hp + ' -> ' + after.hp);
+
+      const beforeF = after;
+      const theirCount = await page3.evaluate(
+        () => document.querySelectorAll('.rs-pick')[1].querySelectorAll('.rs-pick-b').length);
+      if (theirCount > 2) {
+        await page3.evaluate(() =>
+          document.querySelectorAll('.rs-pick')[1].querySelectorAll('.rs-pick-b')[2].click());
+        await page3.waitForTimeout(700);
+        const afterF = await readHead();
+        ok(afterF.theirs !== beforeF.theirs,
+          'and the same on their side, including Pokemon not currently out: ' +
+          beforeF.theirs + ' -> ' + afterF.theirs);
+      }
+    }
+
     await page3.close();
   }
 
