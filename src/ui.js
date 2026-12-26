@@ -1214,9 +1214,10 @@
     var sw = view.switches;
     if (!sw || !sw.rows || !sw.rows.length) {
       var e = h('div', 'rs-empty');
-      e.appendChild(h('b', null, 'No team data yet'));
-      e.appendChild(document.createTextNode(
-        (view.damage && view.damage.reason) || 'Your team appears once the battle starts.'));
+      var over = overLine(view);
+      e.appendChild(h('b', null, over ? over.head : 'No team data yet'));
+      e.appendChild(document.createTextNode(over ? over.body :
+        ((view.damage && view.damage.reason) || 'Your team appears once the battle starts.')));
       body.appendChild(e);
       return;
     }
@@ -1345,12 +1346,27 @@
     body.appendChild(legend);
   }
 
+  /* "Waiting for an opposing Pokemon to switch in" after the last one fainted
+     is an instruction to wait for something that is never coming. A finished
+     battle gets its own words, and the heading stops claiming the team data is
+     missing when the whole team is known. */
+  function overLine(view) {
+    if (!view || !view.ended) return null;
+    if (view.tied) return { head: 'Battle over', body: 'It was a tie.' };
+    return {
+      head: 'Battle over',
+      body: view.winner ? view.winner + ' won.' : 'This battle has finished.'
+    };
+  }
+
   function renderDamage(view) {
     var d = view.damage;
     if (!d || !d.available) {
       var e = h('div', 'rs-empty');
-      e.appendChild(h('b', null, 'No matchup yet'));
-      e.appendChild(document.createTextNode((d && d.reason) || 'Waiting for both active Pokemon.'));
+      var overD = overLine(view);
+      e.appendChild(h('b', null, overD ? overD.head : 'No matchup yet'));
+      e.appendChild(document.createTextNode(overD ? overD.body :
+        ((d && d.reason) || 'Waiting for both active Pokemon.')));
       body.appendChild(e);
       return;
     }

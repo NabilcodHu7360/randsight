@@ -849,13 +849,19 @@
 
     // Skip the DOM work when nothing observable changed — the bridge polls
     // twice a second and most ticks are identical.
-    var key = JSON.stringify([room.roomid, settings.side, cards, sub, footRight, damage, speedInfo, switchInfo, compare, engagementPrompt]);
+    var key = JSON.stringify([room.roomid, settings.side, cards, sub, footRight, damage, speedInfo, switchInfo, compare, engagementPrompt, room.ended, room.winner]);
     if (key === lastRenderKey) return;
     lastRenderKey = key;
 
     renderView({
       subtitle: sub,
       subtitleFull: sub + ' \u00b7 ' + info.id,
+      // A finished battle is not a battle that has not started. Both ended up
+      // on the same "waiting for..." screen, which told the reader to expect
+      // something that was never going to arrive.
+      ended: !!room.ended,
+      winner: room.winner || '',
+      tied: !!room.ended && !room.winner,
       mons: cards,
       damage: damage,
       speed: speedInfo,

@@ -473,6 +473,36 @@ const server = http.createServer((req, res) => {
       }
     }
 
+    /* A finished battle is not a battle that has not started. Both landed on
+       "No team data yet / Waiting for an opposing Pokemon to switch in" -- an
+       instruction to wait for something that was never coming, under a heading
+       claiming the team was unknown when the whole team was known. */
+    {
+      const over = await page3.evaluate(() => {
+        const v = JSON.parse(JSON.stringify(window.__goodView));
+        v.switches = null; v.damage = { available: false, reason: 'x' };
+        v.ended = true; v.winner = 'Alice'; v.tied = false;
+        window.RSUI.render(v);
+        const sw = document.getElementById('rs-body').textContent.replace(/\s+/g, ' ');
+        // showTab re-renders from the live state, which would throw this
+        // synthetic view away -- so change tab first, then render into it.
+        window.__harness.showTab('Damage');
+        window.RSUI.render(v);
+        const dm = document.getElementById('rs-body').textContent.replace(/\s+/g, ' ');
+        window.__harness.showTab('Switch');
+        const t = JSON.parse(JSON.stringify(window.__goodView));
+        t.switches = null; t.ended = true; t.winner = ''; t.tied = true;
+        window.RSUI.render(t);
+        const tie = document.getElementById('rs-body').textContent.replace(/\s+/g, ' ');
+        return { sw, dm, tie };
+      });
+      ok(/Battle over/.test(over.sw) && /Alice won/.test(over.sw) && !/Waiting for/.test(over.sw),
+        'a finished battle says so on Switch rather than waiting for a switch-in');
+      ok(/Battle over/.test(over.dm) && !/Waiting for/.test(over.dm),
+        'and on Damage rather than waiting for both actives');
+      ok(/tie/i.test(over.tie), 'a tie is named as a tie, not as a win for nobody');
+    }
+
     await page3.close();
   }
 
