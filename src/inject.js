@@ -408,8 +408,11 @@
 
   function parseIdent(s) {
     // "p2a: Nickname" / "p2: Nickname"
-    var m = /^(p[1-4])[a-z]?:\s*(.*)$/.exec(String(s || ''));
-    return m ? { side: m[1], nick: m[2] } : null;
+    // The slot letter matters in doubles: 'p1a' and 'p1b' are two different
+    // positions, and treating them as one side made a switch in either slot
+    // deactivate both.
+    var m = /^(p[1-4])([a-z]?):\s*(.*)$/.exec(String(s || ''));
+    return m ? { side: m[1], slot: m[2] || '', nick: m[3] } : null;
   }
 
   function parseDetails(s) {
@@ -453,6 +456,7 @@
         species: nick, name: nick, ident: side + ': ' + nick, side: side, level: 100,
         gender: 'N', fainted: false, moves: [], item: '', ability: '', terastallized: '',
         status: '', hp: 100, maxhp: 100, active: false, order: Object.keys(r.mons).length,
+        boosts: {}, slot: '',
         moveUses: {}, lastMove: '', movesSinceSwitch: 0
       };
     }
@@ -609,7 +613,16 @@
                 maxhp: maxhp, hp: hp,
                 fainted: /\bfnt\b/.test(String(sp.condition || '')),
                 status: (String(sp.condition || '').split(' ')[1] || '').replace('fnt', ''),
-                boosts: {},
+                // |request| carries no boosts; they arrive as |-boost| lines
+                // and are tracked per Pokemon above. Without this merge your
+                // OWN Dragon Dance would not show up in the outgoing numbers.
+                boosts: (function () {
+                  var ident = String(sp.ident || '');
+                  var nick = ident.indexOf(': ') >= 0 ? ident.split(': ')[1] : '';
+                  var side = ident.split(':')[0].replace(/[a-z]$/, '');
+                  var tracked = nick && r.mons[side + '|' + nick];
+                  return tracked ? Object.assign({}, tracked.boosts) : {};
+                }()),
                 active: !!sp.active,
                 terastallized: (sp.terastallized || ''),
                 teraType: sp.teraType || '',
@@ -672,16 +685,29 @@
         m = mon(r, id.side, id.nick);
         m.species = d.species; m.level = d.level; m.gender = d.gender;
         if (cmd === 'switch' || cmd === 'drag' || cmd === 'replace') {
+          // ONE slot changes, not the whole side. Clearing the side made the
+          // partner inactive in every doubles battle, so a side with two
+          // Pokemon on the field reported one -- and the other dropped out of
+          // the pairing picker and the threat analysis entirely.
           Object.keys(r.mons).forEach(function (k) {
-            // Leaving the field ends any Choice lock, and arriving on it starts
-            // the count over, so the whole side goes back to zero here.
-            if (k.indexOf(id.side + '|') === 0) {
-              r.mons[k].active = false;
-              r.mons[k].movesSinceSwitch = 0;
-            }
+            var other = r.mons[k];
+            if (k.indexOf(id.side + '|') !== 0 || other === m) return;
+            if (!other.active) return;
+            // In singles every active mon on the side is the one leaving. In
+            // doubles only the one standing in this slot is.
+            if (id.slot && other.slot && other.slot !== id.slot) return;
+            other.active = false;
+            // Leaving the field ends any Choice lock, and a boost with it.
+            // Keeping either would be worse than never tracking them: the
+            // panel would quietly double a benched Pokemon's damage for the
+            // rest of the battle.
+            other.movesSinceSwitch = 0;
+            other.boosts = {};
           });
           m.active = true;
+          m.slot = id.slot || m.slot;
           m.movesSinceSwitch = 0;
+          m.boosts = {};
         }
         protoDirty = true;
         return;
@@ -724,6 +750,67 @@
       case '-ability':
         r = room(roomid); id = parseIdent(p[2]);
         if (id && p[3]) { m = mon(r, id.side, id.nick); if (!m.ability) m.ability = p[3]; protoDirty = true; }
+        return;
+      case '-boost': case '-unboost': case '-setboost':
+        // Untracked, these were the largest error in the whole panel. One
+        // Dragon Dance is x1.48 incoming damage and a Swords Dance is x1.99,
+        // and the miss runs the dangerous way: the panel says you survive a
+        // hit that kills you. The client reader has always read battle.boosts;
+        // the protocol reader had no idea they existed.
+        r = room(roomid); id = parseIdent(p[2]);
+        if (id && p[3]) {
+          m = mon(r, id.side, id.nick);
+          var st = String(p[3]).toLowerCase();
+          var amt = parseInt(p[4], 10) || 0;
+          var cur = m.boosts[st] || 0;
+          if (cmd === '-setboost') cur = amt;
+          else cur += (cmd === '-boost' ? amt : -amt);
+          // Showdown clamps at +/-6; so does every calculator.
+          m.boosts[st] = Math.max(-6, Math.min(6, cur));
+          if (!m.boosts[st]) delete m.boosts[st];
+          protoDirty = true;
+        }
+        return;
+      case '-clearboost': case '-clearpositiveboost': case '-clearnegativeboost':
+        r = room(roomid); id = parseIdent(p[2]);
+        if (id) {
+          m = mon(r, id.side, id.nick);
+          if (cmd === '-clearboost') m.boosts = {};
+          else {
+            var keepPos = cmd === '-clearnegativeboost';
+            Object.keys(m.boosts).forEach(function (k2) {
+              if (keepPos ? m.boosts[k2] < 0 : m.boosts[k2] > 0) delete m.boosts[k2];
+            });
+          }
+          protoDirty = true;
+        }
+        return;
+      case '-clearallboost':
+        r = room(roomid);
+        Object.keys(r.mons).forEach(function (k2) { r.mons[k2].boosts = {}; });
+        protoDirty = true;
+        return;
+      case '-invertboost':
+        r = room(roomid); id = parseIdent(p[2]);
+        if (id) {
+          m = mon(r, id.side, id.nick);
+          Object.keys(m.boosts).forEach(function (k2) { m.boosts[k2] = -m.boosts[k2]; });
+          protoDirty = true;
+        }
+        return;
+      case '-copyboost': case '-swapboost':
+        // |-copyboost|SOURCE|TARGET: SOURCE copies TARGET's boosts.
+        r = room(roomid);
+        var a1 = parseIdent(p[2]), b1 = parseIdent(p[3]);
+        if (a1 && b1) {
+          var ma = mon(r, a1.side, a1.nick), mb = mon(r, b1.side, b1.nick);
+          if (cmd === '-copyboost') {
+            ma.boosts = Object.assign({}, mb.boosts);
+          } else {
+            var tmp = ma.boosts; ma.boosts = mb.boosts; mb.boosts = tmp;
+          }
+          protoDirty = true;
+        }
         return;
       case '-terastallize':
         r = room(roomid); id = parseIdent(p[2]);
@@ -835,7 +922,8 @@
             gender: m.gender, fainted: m.fainted, hp: m.hp, maxhp: m.maxhp,
             status: m.status, moves: m.moves.slice(), item: m.item,
             itemLost: !!m.itemLost, ability: m.ability,
-            terastallized: m.terastallized, boosts: {}, active: m.active,
+            terastallized: m.terastallized,
+            boosts: Object.assign({}, m.boosts), active: m.active,
             baseSpe: null, types: null,
             moveUses: uses, lastMove: m.lastMove || '',
             movesSinceSwitch: m.movesSinceSwitch || 0

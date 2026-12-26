@@ -167,7 +167,7 @@ const server = http.createServer((req, res) => {
     singles: 0, doubles: 0, turns: 0, snaps: 0,
     gameTypeWrong: [], genWrong: [], tierWrong: [],
     unbuildable: new Set(), ghosts: [], ppOverflow: [], slotOverflow: [],
-    noTeam: [], noActive: [], idNames: []
+    noTeam: [], noActive: [], idNames: [], boostsSeen: 0, boostLines: 0, badBoost: []
   };
 
   for (const b of fixture.battles) {
@@ -213,6 +213,24 @@ const server = http.createServer((req, res) => {
       });
     });
 
+    // Boosts: the largest silent error in the panel before they were parsed.
+    totals.boostLines += (b.log.match(/\n\|-boost\|/g) || []).length;
+    [room.near, room.far].forEach(side => {
+      (side.pokemon || []).forEach(p2 => {
+        const bo = p2.boosts || {};
+        Object.keys(bo).forEach(k => {
+          totals.boostsSeen++;
+          if (bo[k] > 6 || bo[k] < -6 || bo[k] === 0) totals.badBoost.push(`${p2.species} ${k}=${bo[k]}`);
+        });
+      });
+    });
+    (room.myTeam || []).forEach(p2 => {
+      Object.keys(p2.boosts || {}).forEach(k => {
+        totals.boostsSeen++;
+        if (p2.boosts[k] > 6 || p2.boosts[k] < -6) totals.badBoost.push(`mine ${p2.species} ${k}`);
+      });
+    });
+
     const bad = await page.evaluate(([p, g]) => window.__buildAll(p, g), [payload, 9]);
     bad.forEach(s => totals.unbuildable.add(s));
 
@@ -249,7 +267,43 @@ const server = http.createServer((req, res) => {
   ok(totals.idNames.length > 0,
     `display-names.json can resolve the ids the bridge emits (${totals.idNames.length} resolved, e.g. ${(totals.idNames[0] || '').split(' -> ').join(' -> ')})`);
 
-  console.log('\n[4] The spread modifier the gameType bug was disabling');
+  console.log('\n[4] Stat boosts are tracked, clamped, and cleared on switch');
+  ok(totals.boostLines > 20, `${totals.boostLines} |-boost| lines in the corpus`);
+  ok(totals.badBoost.length === 0,
+    `every boost is a non-zero value within +/-6${totals.badBoost.length ? ' -> ' + totals.badBoost.slice(0, 4).join(', ') : ''}`);
+  {
+    // A boost left on a benched Pokemon would quietly double its damage for
+    // the rest of the battle, which is worse than never tracking them.
+    const stale = await page.evaluate(() => {
+      const last = window.__last || [];
+      const out = [];
+      last.forEach(r => [r.near, r.far].forEach(s2 => (s2.pokemon || []).forEach(p2 => {
+        if (!p2.active && Object.keys(p2.boosts || {}).length) out.push(p2.species);
+      })));
+      return out;
+    });
+    ok(stale.length === 0, `no benched Pokemon keeps a boost${stale.length ? ' -> ' + stale.slice(0, 4).join(', ') : ''}`);
+
+    // A doubles side has TWO Pokemon on the field. The switch handler used to
+    // deactivate the whole side and re-activate only the incoming one, so the
+    // partner silently left the pairing picker and the threat analysis.
+    const slots = await page.evaluate(() => {
+      const bad = [];
+      (window.__last || []).forEach(r => {
+        if (r.gameType !== 'doubles') return;
+        [r.near, r.far].forEach(s2 => {
+          const alive = (s2.pokemon || []).filter(p2 => !p2.fainted).length;
+          const act = (s2.pokemon || []).filter(p2 => p2.active && !p2.fainted).length;
+          if (alive >= 2 && act < 2) bad.push(`${r.roomid}: ${act} active, ${alive} alive`);
+        });
+      });
+      return bad;
+    });
+    ok(slots.length === 0,
+      `every doubles side with 2 alive shows 2 actives${slots.length ? ' -> ' + slots[0] : ''}`);
+  }
+
+  console.log('\n[5] The spread modifier the gameType bug was disabling');
   for (const [mv, tgt] of [['Earthquake', 'Gholdengo'], ['Rock Slide', 'Gholdengo'], ['Heat Wave', 'Gholdengo']]) {
     const r = await page.evaluate(([g, s, m, t]) => window.__spreadCheck(g, s, m, t), [9, 'Great Tusk', mv, tgt]);
     const drop = r.singles ? (1 - r.doubles / r.singles) : 0;
@@ -257,12 +311,12 @@ const server = http.createServer((req, res) => {
       `${mv}: ${r.singles} singles -> ${r.doubles} doubles (${(100 * drop).toFixed(0)}% less, spread applied)`);
   }
 
-  console.log('\n[5] Every species the panel held can be built by the calc');
+  console.log('\n[6] Every species the panel held can be built by the calc');
   const unb = [...totals.unbuildable];
   ok(unb.length === 0,
     `0 unbuildable species across the corpus${unb.length ? ' -> ' + unb.slice(0, 8).join(', ') : ''}`);
 
-  console.log('\n[6] Cosmetic formes map to a base that is mechanically identical');
+  console.log('\n[7] Cosmetic formes map to a base that is mechanically identical');
   const sample = ['Vivillon-Modern', 'Alcremie-Ruby-Cream', 'Minior-Orange', 'Florges-Blue', 'Gastrodon-East'];
   for (const f of sample) {
     const base = cosmetic.formes[f];
@@ -271,7 +325,7 @@ const server = http.createServer((req, res) => {
   ok(!cosmetic.formes['Rotom-Wash'] && !cosmetic.formes['Landorus-Therian'],
     'Rotom-Wash and Landorus-Therian are NOT treated as cosmetic (they differ)');
 
-  console.log('\n[7] Nothing impossible came out of the parser');
+  console.log('\n[8] Nothing impossible came out of the parser');
   ok(totals.slotOverflow.length === 0,
     `no Pokemon ever showed more than 4 moves${totals.slotOverflow.length ? ' -> ' + totals.slotOverflow[0] : ''}`);
   ok(totals.ppOverflow.length === 0,
