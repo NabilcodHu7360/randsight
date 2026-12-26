@@ -898,3 +898,16 @@
 @media (prefers-reduced-motion: reduce) {
   .rs-row > .rs-fill, #rs-panel { animation: none; }
 }
+
+/* Physical / Special on a damage row. Painted from an attribute so it never
+   enters textContent, and sized/coloured to clear AA at 10px -- --rs-fg-faint
+   measured 3.78:1 here, because the row has a translucent damage bar behind
+   it rather than the flat card ground. */
+#rs-panel .rs-row-name[data-cat]::after {
+  content: attr(data-cat);
+  margin-left: var(--rs-s2);
+  font-size: var(--rs-t-sub);
+  color: var(--rs-fg-dim);
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}

@@ -155,7 +155,8 @@
       if (!total) {
         return {
           move: moveName, type: move.type, category: move.category,
-          immune: true, loPct: 0, hiPct: 0, ko: 'no effect', desc: moveName + ' does not affect the target'
+          immune: true, loPct: 0, hiPct: 0, ko: 'no effect',
+          desc: moveName + ' does not affect the target'
         };
       }
 

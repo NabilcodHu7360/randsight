@@ -117,7 +117,7 @@ async function scenario(page, qs) {
     const nowOn = await page.evaluate(() => window.__harness.pairs());
     ok(nowOn.find(p => p.label === other.label).on, 'the clicked pairing is the selected one');
 
-    await page.evaluate(() => window.__harness.showTab('Switch'));
+    await page.evaluate(() => window.__harness.showTab('Survives?'));
     await page.waitForTimeout(400);
     const head = await page.evaluate(() => window.__harness.switchHead());
     ok(head && /Incineroar/.test(head) && /Amoonguss/.test(head) && /or/.test(head),

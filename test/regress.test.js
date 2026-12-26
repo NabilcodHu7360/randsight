@@ -291,7 +291,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // ===================================================================
   {
     const page = await open('unknownmon=1');
-    await page.evaluate(() => window.__harness.showTab('Switch'));
+    await page.evaluate(() => window.__harness.showTab('Survives?'));
     await sleep(500);
     const view = await page.evaluate(() => ({
       rows: window.__harness.switches(),
@@ -445,7 +445,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   {
     const page = await open('nanhp=1');
     const seen = [];
-    for (const tab of ['Sets', 'Damage', 'Switch']) {
+    for (const tab of ['Sets', 'Damage', 'Survives?']) {
       await page.evaluate(t => window.__harness.showTab(t), tab);
       await sleep(500);
       seen.push({ tab, text: await page.evaluate(() => window.__harness.text()) });
@@ -658,7 +658,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const p = await browser.newPage({ viewport: { width: 1180, height: 1000 } });
     await p.goto(`http://127.0.0.1:${PORT}/test/harness.html?sash=1`);
     await p.waitForFunction(() => window.__harness && window.__harness.ready(), { timeout: 15000 });
-    await p.evaluate(() => window.__harness.showTab('Switch'));
+    await p.evaluate(() => window.__harness.showTab('Survives?'));
     await p.waitForTimeout(500);
 
     const rows = await p.evaluate(() => window.__harness.switches());

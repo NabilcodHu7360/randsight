@@ -64,7 +64,7 @@ async function load(page, qs) {
   console.log('\n[2] Tabs');
   {
     const tabs = await page.evaluate(() => window.__harness.tabs());
-    ok(tabs.join(',') === 'Sets,Damage,Switch', `three tabs: ${tabs.join(', ')}`);
+    ok(tabs.join(',') === 'Sets,Damage,Survives?', `three tabs: ${tabs.join(', ')}`);
     const before = await page.evaluate(() => window.__harness.activeTab());
     ok(before === 'Sets', `defaults to Sets (${before})`);
     await page.evaluate(() => window.__harness.showTab('Damage'));
@@ -372,7 +372,7 @@ async function load(page, qs) {
 
   console.log('\n[10] Switch advisor');
   {
-    await page.evaluate(() => window.__harness.showTab('Switch'));
+    await page.evaluate(() => window.__harness.showTab('Survives?'));
     await page.waitForTimeout(300);
     const rows = await page.evaluate(() => window.__harness.switches());
     console.log('        ' + rows.map(r => `${r.species} ${r.dmg}${r.speed || ''}`).join(' | '));
@@ -429,7 +429,7 @@ async function load(page, qs) {
       document.querySelector('#rs-body .rs-assumes')?.innerText || '');
     ok(/Bars show damage/.test(legend), `legend explains the bars: "${legend.split('\n')[0]}"`);
 
-    await page.evaluate(() => window.__harness.showTab('Switch'));
+    await page.evaluate(() => window.__harness.showTab('Survives?'));
     await page.waitForTimeout(250);
     const scols = await page.evaluate(() => window.__harness.colLabels());
     ok(scols[0] && scols[0].join(',') === 'pokemon,worst hit,survives?',

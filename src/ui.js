@@ -15,7 +15,11 @@
   var uid = 0;
   function nextId(p) { uid += 1; return p + '-' + uid; }
 
-  var TABS = [['sets', 'Sets'], ['damage', 'Damage'], ['switch', 'Switch']];
+  // The id stays 'switch' -- it is persisted in chrome.storage and keys the
+  // saved tab -- but the label asks the question the tab actually answers.
+  // "Switch" named the action; "Survives?" names the answer, which is what a
+  // person is looking for mid-turn.
+  var TABS = [['sets', 'Sets'], ['damage', 'Damage'], ['switch', 'Survives?']];
 
   // Themes are CSS-only: each id matches a block in overlay.css that sets the
   // semantic tokens, so adding one costs a block there and a row here. `light`
@@ -811,7 +815,20 @@
     row.setAttribute('role', 'listitem');
     row.appendChild(bar('rs-fill', r.immune ? '0%' : Math.min(r.hiPct, 100).toFixed(1) + '%'));
 
-    row.appendChild(h('span', 'rs-row-name', r.move));
+    // Physical vs Special decides which of their defences the hit runs
+    // through, so it is what makes Assault Vest or a Def drop matter. The calc
+    // has carried it on every row all along; it was only ever reachable by
+    // hovering, which is no help when you are scanning four rows mid-turn.
+    //
+    // Painted from an attribute, like every other cue here. A child <span>
+    // inside the name joins textContent, which turned "Moonblast" into
+    // "Moonblastspec" for the tests, the accessible name and anything else
+    // reading the row as text.
+    var nm = h('span', 'rs-row-name', r.move);
+    if (r.category === 'Physical' || r.category === 'Special') {
+      nm.setAttribute('data-cat', r.category === 'Physical' ? 'phys' : 'spec');
+    }
+    row.appendChild(nm);
 
     var pctText = r.immune ? 'immune'
       : (r.hiPct >= 100 ? r.loPct.toFixed(0) + '–' + r.hiPct.toFixed(0) + '%'
@@ -819,6 +836,9 @@
     row.appendChild(h('span', 'rs-dmg-pct', pctText));
 
     var spoken = r.move + ', ';
+    if (r.category === 'Physical' || r.category === 'Special') {
+      spoken += r.category.toLowerCase() + ', ';
+    }
     spoken += r.immune ? 'no effect, immune'
       : r.loPct.toFixed(0) + ' to ' + r.hiPct.toFixed(0) + ' percent';
 
