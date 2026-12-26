@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
 
-  var el, headSub, body, foot, tabBar, roster, themeBtn, collapseBtn, state = {
+  var el, headSub, body, foot, tabBar, themeBtn, collapseBtn, state = {
     collapsed: false, light: false, theme: 'match', expanded: {}, pos: null, size: null, tab: 'sets'
   };
   var lastView = null;
@@ -225,13 +225,6 @@
       selectTab(TABS[next][0], true);
     });
 
-    // The opposing team at a glance. Random Battle teams are always six, so
-    // the slots that have not been revealed are shown as unknowns rather than
-    // omitted -- a four-entry rail implies a four-Pokemon team.
-    roster = h('div'); roster.id = 'rs-roster';
-    roster.setAttribute('role', 'list');
-    roster.setAttribute('aria-label', 'Opposing team');
-
     body = h('div'); body.id = 'rs-body';
     body.setAttribute('role', 'tabpanel');
     body.setAttribute('aria-labelledby', 'rs-tab-sets');
@@ -242,7 +235,6 @@
 
     el.appendChild(head);
     el.appendChild(tabBar);
-    el.appendChild(roster);
     el.appendChild(body);
     el.appendChild(foot);
     document.body.appendChild(el);
@@ -936,11 +928,13 @@
      ~50px of rail, against 59px for a count on its own line and 71px for three
      stacked rows. Scaling the icon down to 28x21 also fits but resamples pixel
      art, which is the worse trade for 2px. */
-  function renderRoster(view) {
+  function renderRoster(view, into) {
     var mons = (view.mons || []).filter(function (m) { return !m.mine; });
-    roster.textContent = '';
-    if (!mons.length) { roster.hidden = true; return; }
-    roster.hidden = false;
+    if (!mons.length) return null;
+    var roster = h('div'); roster.id = 'rs-roster';
+    roster.setAttribute('role', 'list');
+    roster.setAttribute('aria-label', 'Opposing team');
+    if (into) into.appendChild(roster);
 
     var TEAM = 6;
     for (var i = 0; i < TEAM; i++) {
@@ -1008,6 +1002,7 @@
       }(vm.species));
       roster.appendChild(b);
     }
+    return roster;
   }
 
   function renderSwitch(view) {
@@ -1338,7 +1333,6 @@
     var mark = focusMark();
     if (tip) hideTip(true);
     body.textContent = '';
-    renderRoster(view);
 
     if (view.emptyTitle && (!view.mons || !view.mons.length)) {
       // A notice outranks the tab. Whatever it says — no battle, unsupported
