@@ -39,6 +39,7 @@
         "src/joint.js",
         "src/damage.js",
         "src/advice.js",
+        "src/feedback.js",
         "src/ui.js",
         "src/content.js"
       ],

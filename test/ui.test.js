@@ -296,8 +296,16 @@ const server = http.createServer((req, res) => {
     ok(await prompt.count() === 1, 'one prompt appears after four completed battles');
     ok(/Nice win/.test(await prompt.textContent()), 'the preferred post-win message is used');
     const labels = await prompt.locator('button').allTextContents();
-    ok(['Rate', 'Recommend', 'Request a feature', 'Not now', "Don't ask again"]
-      .every(label => labels.includes(label)), 'all feedback choices are available');
+    // "Report a problem" was missing from this card entirely -- it asked for a
+    // rating, a recommendation and a feature idea, with nowhere to say the
+    // thing was broken. Rate is absent in the harness on purpose: it is
+    // offered only where a store listing exists to review, and an unpacked
+    // build has none.
+    ok(['Report a problem', 'Request a feature', 'Recommend', 'Not now', "Don't ask again"]
+      .every(label => labels.includes(label)),
+      'every feedback choice is offered -> ' + labels.join(', '));
+    ok(!labels.includes('Rate'),
+      'Rate is withheld where there is no listing to review, rather than opening a 404');
     await prompt.getByRole('button', { name: 'Not now' }).click();
     ok(await prompt.count() === 0, 'Not now dismisses the card without blocking the panel');
   }

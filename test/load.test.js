@@ -238,4 +238,24 @@ function ok(cond, msg) {
   fs.rmSync(userDataDir, { recursive: true, force: true });
   console.log('\n' + (failures ? `${failures} FAILURE(S)` : 'all checks passed'));
   process.exit(failures ? 1 : 0);
-})().catch(e => { console.error(e); process.exit(1); });
+})().catch(e => { console.error(e); process.exit(1); });  /* The harness must load exactly what the manifest loads.
+     src/feedback.js shipped in the manifest and was not added here, so every
+     suite went on testing a program that was missing a file the real extension
+     has -- green, and not the thing that ships. */
+  {
+    const mf = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
+    // Both worlds: the harness fakes the page, so it loads the MAIN-world
+    // inject.js alongside the isolated ones.
+    const shipped = (mf.content_scripts || [])
+      .reduce((a, cs) => a.concat(cs.js || []), []);
+    const html = fs.readFileSync(path.join(EXT, 'test', 'harness.html'), 'utf8');
+    const loaded = [...html.matchAll(/<script src="\.\.\/(src\/[^"]+)"/g)].map(m => m[1]);
+    const missing = shipped.filter(f => !loaded.includes(f));
+    const extra = loaded.filter(f => !shipped.includes(f));
+    ok(missing.length === 0 && extra.length === 0,
+      `the harness loads the manifest's ${shipped.length} content scripts` +
+      (missing.length ? ` -- missing ${missing.join(', ')}` : '') +
+      (extra.length ? ` -- extra ${extra.join(', ')}` : ''));
+  }
+
+

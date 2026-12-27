@@ -188,6 +188,8 @@
     if (changed) saveEngagement();
   }
 
+  var lastFormatSeen = '';
+
   function engagementAction(action) {
     engagementPrompt = null;
     if (action === 'never' || action === 'rate' || action === 'recommend') {
@@ -197,17 +199,29 @@
     lastRenderKey = '';
     rerender();
 
+    /* All three URLs come from src/feedback.js, which the popup uses too, so
+       the form id is pasted once rather than in two places that drift. */
+    var F = globalThis.RSFeedback;
+    if (!F) return;
+    var fmt = lastFormatSeen || '';
+
     if (action === 'rate') {
-      // Chrome's documented direct-review URL uses the item id without a
-      // listing slug and redirects to the current Web Store UI.
-      window.open('https://chrome.google.com/webstore/detail/' + chrome.runtime.id + '/reviews', '_blank', 'noopener');
+      // Was chrome.google.com/webstore/detail/<id>/reviews -- the old domain,
+      // still reachable only because it redirects. And the id alone is not
+      // enough: an unpacked build has one too, belonging to no listing, so
+      // this used to open a 404 for anyone running a dev copy. reviewUrl()
+      // returns '' in that case and the button is not offered at all.
+      var rev = F.reviewUrl();
+      if (rev) window.open(rev, '_blank', 'noopener');
     } else if (action === 'feature') {
-      window.open('https://github.com/NabilcodHu7360/randsight/issues/new?title=Feature%20request%3A%20', '_blank', 'noopener');
+      window.open(F.reportUrl('Feature request', fmt), '_blank', 'noopener');
+    } else if (action === 'report') {
+      window.open(F.reportUrl('Bug', fmt), '_blank', 'noopener');
     } else if (action === 'recommend') {
       var share = {
         title: 'Randsight',
         text: 'Try Randsight for live Random Battle set predictions on Pokemon Showdown.',
-        url: 'https://nabilcodhu7360.github.io/randsight/'
+        url: F.shareUrl()
       };
       if (navigator.share) navigator.share(share).catch(function () {});
       else window.open(share.url, '_blank', 'noopener');
@@ -218,6 +232,9 @@
     if (engagementPrompt && !engagement.suppressed) {
       view.engagement = {
         won: engagementPrompt.won,
+        // Offered only when there is a listing to review. Asking a dev-build
+        // user to rate an extension that has no store page is a dead end.
+        canRate: !!(globalThis.RSFeedback && globalThis.RSFeedback.reviewUrl()),
         onAction: engagementAction
       };
     }
@@ -683,6 +700,10 @@
     }
 
     var info = F.resolve(room.roomid || room.tier, { gen: room.gen });
+    // Remembered for the feedback links: the format is what makes a set-data
+    // bug reproducible, and it is the only thing they carry beyond the
+    // version. Last one seen, never a history.
+    lastFormatSeen = info.file || lastFormatSeen;
     if (!info.ok) {
       return renderView(notice(room.tier || room.roomid, 'Unsupported format',
         (info.id || room.roomid) + ' has no published randbats set data.'));
