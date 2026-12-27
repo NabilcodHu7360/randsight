@@ -301,16 +301,24 @@ const server = http.createServer((req, res) => {
     // thing was broken. Rate is absent in the harness on purpose: it is
     // offered only where a store listing exists to review, and an unpacked
     // build has none.
-    // Nothing here is configured in the harness -- no store listing and no
-    // feedback form -- so every control that needs a real destination is
-    // correctly absent. An inert button is worse than no button, and a report
-    // link that lands somewhere needing an account is worse still.
+    /* The rule, not today's configuration: a control is offered exactly when it
+       has somewhere real to go. Asserting "the report buttons are absent" was
+       true only while the form did not exist, and broke the hour it did. */
+    const cfg = await page.evaluate(() => ({
+      form: !!(globalThis.RSFeedback && globalThis.RSFeedback.usingForm()),
+      listing: !!(globalThis.RSFeedback && globalThis.RSFeedback.reviewUrl())
+    }));
     ok(['Recommend', 'Not now', "Don't ask again"].every(l => labels.includes(l)),
-      'the card still offers what it can -> ' + labels.join(', '));
-    ok(!labels.includes('Rate'),
-      'Rate is withheld where there is no listing to review, rather than opening a 404');
-    ok(!labels.includes('Report a problem') && !labels.includes('Request a feature'),
-      'and the report choices are withheld until the feedback form exists');
+      'the card always offers what needs no setup -> ' + labels.join(', '));
+    ok(labels.includes('Report a problem') === cfg.form &&
+       labels.includes('Request a feature') === cfg.form,
+      cfg.form
+        ? 'the report choices are offered, because the feedback form is configured'
+        : 'the report choices are withheld, because no feedback form is configured');
+    ok(labels.includes('Rate') === cfg.listing,
+      cfg.listing
+        ? 'Rate is offered, because there is a listing to review'
+        : 'Rate is withheld, because an unpacked build has no listing and the link would 404');
     await prompt.getByRole('button', { name: 'Not now' }).click();
     ok(await prompt.count() === 0, 'Not now dismisses the card without blocking the panel');
   }

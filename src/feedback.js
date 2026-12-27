@@ -30,10 +30,10 @@
   'use strict';
 
   var CFG = {
-    formId: 'PASTE_FORM_ID_HERE',
-    kindField: 'entry.PASTE_KIND_ID',
-    versionField: 'entry.PASTE_VERSION_ID',
-    formatField: 'entry.PASTE_FORMAT_ID',
+    formId: '1FAIpQLSeyRRSYmoq2r4uKXTN0RDQuHpkNOsz7wGqHoP0di9Fu6U2o_w',
+    kindField: 'entry.2040223249',    // was Bug in the pre-filled link
+    versionField: 'entry.2118686447', // was VERSIONMARKER
+    formatField: 'entry.1679279143',  // was FORMATMARKER
     site: 'https://nabilcodhu7360.github.io/randsight/',
     // Optional override. Normally empty: a published extension already knows
     // its own listing id, and a hardcoded one goes stale silently.
