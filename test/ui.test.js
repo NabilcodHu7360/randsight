@@ -301,11 +301,16 @@ const server = http.createServer((req, res) => {
     // thing was broken. Rate is absent in the harness on purpose: it is
     // offered only where a store listing exists to review, and an unpacked
     // build has none.
-    ok(['Report a problem', 'Request a feature', 'Recommend', 'Not now', "Don't ask again"]
-      .every(label => labels.includes(label)),
-      'every feedback choice is offered -> ' + labels.join(', '));
+    // Nothing here is configured in the harness -- no store listing and no
+    // feedback form -- so every control that needs a real destination is
+    // correctly absent. An inert button is worse than no button, and a report
+    // link that lands somewhere needing an account is worse still.
+    ok(['Recommend', 'Not now', "Don't ask again"].every(l => labels.includes(l)),
+      'the card still offers what it can -> ' + labels.join(', '));
     ok(!labels.includes('Rate'),
       'Rate is withheld where there is no listing to review, rather than opening a 404');
+    ok(!labels.includes('Report a problem') && !labels.includes('Request a feature'),
+      'and the report choices are withheld until the feedback form exists');
     await prompt.getByRole('button', { name: 'Not now' }).click();
     ok(await prompt.count() === 0, 'Not now dismisses the card without blocking the panel');
   }

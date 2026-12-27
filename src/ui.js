@@ -1541,17 +1541,25 @@
     var card = h('section', 'rs-engagement');
     card.setAttribute('aria-label', 'Help improve Randsight');
     card.appendChild(h('b', null, prompt.won ? 'Nice win! Enjoying Randsight?' : 'Help improve Randsight'));
-    card.appendChild(h('p', null, prompt.canRate
+    var says = prompt.canRate && prompt.canReport
       ? 'A rating, a bug report or a feature idea all help shape what comes next.'
-      : 'A bug report or a feature idea helps shape what comes next.'));
+      : (prompt.canReport ? 'A bug report or a feature idea helps shape what comes next.'
+        : (prompt.canRate ? 'A rating helps more people find it.'
+          : 'Telling someone about it helps more than you would think.'));
+    card.appendChild(h('p', null, says));
 
     var primary = h('div', 'rs-engagement-actions');
     // "Report a problem" was missing entirely: the card asked for a rating, a
     // recommendation and a feature idea, and offered nowhere to say the thing
     // was broken -- which is the feedback worth having most.
-    var actions = [['report', 'Report a problem'], ['feature', 'Request a feature']];
-    // Rate only where a listing exists to review.
-    if (prompt.canRate) actions.unshift(['rate', 'Rate']);
+    var actions = [];
+    if (prompt.canRate) actions.push(['rate', 'Rate']);
+    // The two report choices need the feedback form to exist. Without it they
+    // have nowhere to go, and an inert button is worse than no button.
+    if (prompt.canReport) {
+      actions.push(['report', 'Report a problem']);
+      actions.push(['feature', 'Request a feature']);
+    }
     actions.push(['recommend', 'Recommend']);
     actions.forEach(function (item) {
       var button = h('button', 'rs-engagement-action', item[1]);

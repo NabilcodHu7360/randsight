@@ -230,11 +230,15 @@
 
   function renderView(view) {
     if (engagementPrompt && !engagement.suppressed) {
+      // Each control is offered only when it has somewhere real to go: the
+      // form for the two report choices, a store listing for the rating. No
+      // fallbacks — a player who clicks "Report a problem" should not land on
+      // something that wants an account.
+      var FB = globalThis.RSFeedback;
       view.engagement = {
         won: engagementPrompt.won,
-        // Offered only when there is a listing to review. Asking a dev-build
-        // user to rate an extension that has no store page is a dead end.
-        canRate: !!(globalThis.RSFeedback && globalThis.RSFeedback.reviewUrl()),
+        canRate: !!(FB && FB.reviewUrl()),
+        canReport: !!(FB && FB.reportUrl('Bug', '')),
         onAction: engagementAction
       };
     }

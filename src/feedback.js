@@ -11,15 +11,20 @@
  * address you open in a tab needs none, and the person reads the form before
  * sending it.
  *
- * TO ENABLE THE FORM: create it (questions in docs/FEEDBACK-FORM.md), open
- * "Get pre-filled link", fill the Kind / Version / Format fields with anything,
+ * REPORTS GO TO THE FORM, nowhere else. There is no issue-tracker fallback: a
+ * player who clicks "Report a problem" should not land somewhere that wants a
+ * GitHub account. Until the form id below is filled in, the two report controls
+ * are HIDDEN rather than pointed at a second-best destination, the same way the
+ * rate control hides when there is no listing to review.
+ *
+ * TO ENABLE: create it (questions in docs/FEEDBACK-FORM.md), open "Get
+ * pre-filled link", fill the Kind / Version / Format fields with anything,
  * submit, and read the four values out of the URL it gives you:
  *
  *   https://docs.google.com/forms/d/e/<FORM_ID>/viewform?usp=pp_url
  *       &entry.<KIND>=Bug&entry.<VERSION>=1.9.0&entry.<FORMAT>=gen9randombattle
  *
- * Paste them below. Until FORM_ID is replaced every link falls back to the
- * repo's issue tracker, so the feature works either way.
+ * Paste them below. The controls appear as soon as formId is real.
  */
 (function (root) {
   'use strict';
@@ -29,7 +34,6 @@
     kindField: 'entry.PASTE_KIND_ID',
     versionField: 'entry.PASTE_VERSION_ID',
     formatField: 'entry.PASTE_FORMAT_ID',
-    issues: 'https://github.com/NabilcodHu7360/randsight/issues/new',
     site: 'https://nabilcodhu7360.github.io/randsight/',
     // Optional override. Normally empty: a published extension already knows
     // its own listing id, and a hardcoded one goes stale silently.
@@ -44,20 +48,20 @@
   }
 
   /**
-   * A link for one report.
-   * @param kind   'Bug' or 'Feature request' — pre-filled, and the GitHub
-   *               fallback puts it in the issue title.
+   * A link for one report, or '' when the form has not been set up yet.
+   *
+   * Callers hide the control on ''. There is no second destination on purpose:
+   * sending a player who wants to report a bug to a tracker that needs an
+   * account is worse than not offering the button.
+   *
+   * @param kind   'Bug' or 'Feature request' — pre-filled.
    * @param format the battle format, when known. The single most useful thing
    *               for reproducing a set-data bug, and nothing more identifying
    *               than that: no username, no team, no log.
    */
   function reportUrl(kind, format) {
+    if (unset(CFG.formId)) return '';
     var ver = version();
-    if (unset(CFG.formId)) {
-      return CFG.issues + '?title=' + encodeURIComponent('[' + kind + '] ') +
-        '&body=' + encodeURIComponent(
-          'Randsight ' + ver + (format ? '\n' + format : '') + '\n\n');
-    }
     var q = ['usp=pp_url'];
     function add(field, value) {
       if (!unset(field) && value) {

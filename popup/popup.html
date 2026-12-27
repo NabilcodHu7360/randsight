@@ -106,12 +106,12 @@
          and press send yourself. href is set in popup.js so the version and the
          kind of report can be pre-filled. -->
     <div class="fb">
-      <a id="report" class="guide" target="_blank" rel="noopener"
-         href="https://github.com/NabilcodHu7360/randsight/issues/new">Report a problem</a>
-      <a id="suggest" class="guide" target="_blank" rel="noopener"
-         href="https://github.com/NabilcodHu7360/randsight/issues/new">Request a feature</a>
-      <!-- Hidden until popup.js can build a real listing URL. An unpacked
-           build has no listing to review, so the link would 404. -->
+      <!-- All three start hidden and are shown by popup.js only once it can
+           build a real destination: the form for the two report links, the
+           listing for the rate link. No fallbacks — a report control that
+           lands somewhere else is worse than one that is not there. -->
+      <a id="report" class="guide" target="_blank" rel="noopener" hidden>Report a problem</a>
+      <a id="suggest" class="guide" target="_blank" rel="noopener" hidden>Request a feature</a>
       <a id="rate" class="guide" target="_blank" rel="noopener" hidden>Rate the extension</a>
     </div>
     <div class="hint" id="fbnote">Opens a form in a new tab. Randsight sends nothing on its own.</div>

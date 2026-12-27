@@ -1,10 +1,16 @@
 # The feedback form
 
-The popup links here. Create it at [forms.google.com](https://forms.google.com),
-then paste four values into `popup/popup.js` (see "Wiring it up" at the bottom).
+The popup and the in-panel card both link here. Create it at
+[forms.google.com](https://forms.google.com), then paste four values into
+`src/feedback.js` (see "Wiring it up" at the bottom).
 
-Until you do, the links fall back to the repo's issue tracker — so the feature
-works either way rather than shipping a dead link.
+To have Skydive build it for you, use **[SKYDIVE-FORM-PROMPT.md](SKYDIVE-FORM-PROMPT.md)**
+— same questions and settings, written as instructions to drive the Forms UI.
+
+**There is no fallback.** Reports go to the form or nowhere: a player who clicks
+"Report a problem" should not land somewhere that wants a GitHub account. Until
+`formId` is real, both report controls are hidden — in the popup and in the
+card — exactly as the rate control hides when there is no listing to review.
 
 ---
 
@@ -125,20 +131,22 @@ https://docs.google.com/forms/d/e/1FAIpQLSdXXXXXXXX/viewform?usp=pp_url
   &entry.111111=Bug&entry.222222=1.9.0&entry.333333=gen9randombattle
 ```
 
-4. Paste the four values into `FEEDBACK` at the bottom of `popup/popup.js`:
+4. Paste the four values into `CFG` in `src/feedback.js`:
 
 ```js
-var FEEDBACK = {
+var CFG = {
   formId: '1FAIpQLSdXXXXXXXX',        // between /d/e/ and /viewform
   kindField: 'entry.111111',
   versionField: 'entry.222222',
   formatField: 'entry.333333',
-  fallback: 'https://github.com/NabilcodHu7360/randsight/issues/new'
+  site: 'https://nabilcodhu7360.github.io/randsight/',
+  storeId: ''
 };
 ```
 
-That is the only change. Nothing else needs editing, and the extension's
-permissions do not change — these are links, and `<a href>` needs no permission
+One file, one paste — the popup and the in-panel card both read it, so there is
+no second copy to forget. Nothing else needs editing, and the extension's
+permissions do not change: these are links, and `<a href>` needs no permission
 at all.
 
 ---

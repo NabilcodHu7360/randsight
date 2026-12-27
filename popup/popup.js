@@ -119,24 +119,39 @@ function wireFeedback() {
   var s = document.getElementById('suggest');
   var rate = document.getElementById('rate');
   var note = document.getElementById('fbnote');
-  if (!F) return;                       // markup already carries working hrefs
+  if (!F) return;
 
-  if (r) r.href = F.reportUrl('Bug', lastFormat);
-  if (s) s.href = F.reportUrl('Feature request', lastFormat);
-
-  if (rate) {
-    var url = F.reviewUrl();
-    if (url) { rate.href = url; rate.hidden = false; }
-    else { rate.hidden = true; rate.removeAttribute('href'); }
+  // A control is shown only when it has somewhere real to go.
+  function point(el, url) {
+    if (!el) return false;
+    if (url) { el.href = url; el.hidden = false; return true; }
+    el.hidden = true; el.removeAttribute('href'); return false;
   }
 
-  // Say where each link actually goes. "Opens a form" is not enough when the
-  // form is hosted by a third party, and it stopped being true for all three
-  // the moment a store link joined the two report links.
+  var shown = 0;
+  if (point(r, F.reportUrl('Bug', lastFormat))) shown++;
+  if (point(s, F.reportUrl('Feature request', lastFormat))) shown++;
+  var rated = point(rate, F.reviewUrl());
+
+  // Say where these go. "Opens a form" is not enough when the form is hosted
+  // by a third party.
   if (note) {
-    note.textContent = 'The first two open ' + (F.usingForm() ? 'a Google Form' : 'GitHub') +
-      ' in a new tab' + (rate && !rate.hidden ? ', the third the Chrome Web Store' : '') +
-      '. Randsight sends nothing on its own.';
+    var parts = [];
+    if (shown) parts.push((shown > 1 ? 'The report links open' : 'It opens') + ' a Google Form');
+    if (rated) parts.push((shown ? 'the rating link opens ' : 'It opens ') + 'the Chrome Web Store');
+    note.hidden = !(shown || rated);
+    note.textContent = parts.length
+      ? parts.join(', ') + ' in a new tab. Randsight sends nothing on its own.'
+      : '';
+  }
+
+  // Nothing to show at all: say why, so the section is not a mute heading.
+  var section = r && r.parentNode && r.parentNode.parentNode;
+  if (section && !shown && !rated) {
+    if (note) {
+      note.hidden = false;
+      note.textContent = 'Feedback form not set up yet — see docs/FEEDBACK-FORM.md.';
+    }
   }
 }
 wireFeedback();
