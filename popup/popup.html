@@ -86,8 +86,27 @@
     <div class="row" style="margin-top:9px">
       <button id="refresh" class="wide">Refresh now</button>
       <button id="reset" class="wide">Reset panel position</button>
+    </div>
+    <!-- Its own row. Beside two buttons it had about 90px and broke "Reading
+         the panel — guide" across four lines. -->
+    <div class="row">
       <a class="guide" href="../guide/guide.html" target="_blank" rel="noopener">Reading the panel — guide</a>
     </div>
+  </section>
+
+  <section>
+    <div class="row"><label>Feedback</label></div>
+    <!-- Links, not submissions. The extension posts nothing: clicking opens a
+         form in a new tab and nothing leaves this machine unless you fill it in
+         and press send yourself. href is set in popup.js so the version and the
+         kind of report can be pre-filled. -->
+    <div class="row">
+      <a id="report" class="guide" target="_blank" rel="noopener"
+         href="https://github.com/NabilcodHu7360/randsight/issues/new">Report a problem</a>
+      <a id="suggest" class="guide" target="_blank" rel="noopener"
+         href="https://github.com/NabilcodHu7360/randsight/issues/new">Request a feature</a>
+    </div>
+    <div class="hint" id="fbnote">Opens a form in a new tab. Randsight sends nothing on its own.</div>
   </section>
 
   <footer>

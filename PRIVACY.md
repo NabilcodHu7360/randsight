@@ -1,6 +1,6 @@
 # Privacy Policy — Randsight
 
-_Last updated: 2026-09-21_
+_Last updated: 2026-12-27_
 
 ## The short version
 
@@ -12,6 +12,13 @@ extension's visible predictions, damage estimates, and switch guidance.
 Two kinds of request do leave your browser: the public Pokémon set-data files,
 and the Pokémon sprite images the panel draws. Both are described below, and
 neither goes anywhere you were not already talking to.
+
+The popup also carries two feedback links. They are links. Clicking one opens a
+form in a new tab — hosted by Google, and therefore subject to Google's privacy
+policy once you are on it — with the extension's version, the kind of report,
+and the last battle format filled in. Nothing is sent unless you complete that
+form and submit it yourself. Randsight does not post anything, does not queue a
+report for later, and never reads what you wrote.
 
 ## What it stores, and where
 
