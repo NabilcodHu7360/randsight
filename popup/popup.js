@@ -138,8 +138,31 @@ var FEEDBACK = {
   kindField: 'entry.PASTE_KIND_ID',
   versionField: 'entry.PASTE_VERSION_ID',
   formatField: 'entry.PASTE_FORMAT_ID',
-  fallback: 'https://github.com/NabilcodHu7360/randsight/issues/new'
+  fallback: 'https://github.com/NabilcodHu7360/randsight/issues/new',
+  // Optional. Normally left empty: a store-installed copy already knows its own
+  // listing id, and hardcoding one is a thing that goes stale silently.
+  storeId: ''
 };
+
+/* Where to leave a review.
+ *
+ * A published extension's chrome.runtime.id IS its listing id, so this needs no
+ * configuration at all. What it does need is to tell a published copy from an
+ * unpacked one -- `update_url` is present in the manifest Chrome hands back only
+ * for an extension installed from the store -- because an unpacked build has no
+ * listing, and a "Rate the extension" link that 404s is worse than no link.
+ * So the link hides itself while you are developing and appears for real users.
+ */
+function storeReviewUrl() {
+  var mf = {};
+  try { mf = chrome.runtime.getManifest() || {}; } catch (e) { mf = {}; }
+  var id = FEEDBACK.storeId;
+  if (!id && mf.update_url) {
+    try { id = chrome.runtime.id || ''; } catch (e) { id = ''; }
+  }
+  if (!id) return '';
+  return 'https://chromewebstore.google.com/detail/' + id + '/reviews';
+}
 
 function feedbackUrl(kind) {
   var ver = '';
@@ -176,12 +199,24 @@ function wireFeedback() {
   var note = document.getElementById('fbnote');
   if (r) r.href = feedbackUrl('Bug');
   if (s) s.href = feedbackUrl('Feature request');
-  // Say where the link actually goes. "Opens a form" is not enough when the
-  // form is hosted by a third party.
+
+
+  var rate = document.getElementById('rate');
+  if (rate) {
+    var url = storeReviewUrl();
+    if (url) { rate.href = url; rate.hidden = false; }
+    else { rate.hidden = true; rate.removeAttribute('href'); }
+  }
+
+  // Say where each link actually goes. "Opens a form" is not enough when the
+  // form is hosted by a third party, and it stopped being true for all three
+  // the moment a store link joined the two report links.
   if (note) {
-    note.textContent = (!FEEDBACK.formId || FEEDBACK.formId.indexOf('PASTE_') === 0)
-      ? 'Opens GitHub in a new tab. Randsight sends nothing on its own.'
-      : 'Opens a Google Form in a new tab. Randsight sends nothing on its own.';
+    var where = (!FEEDBACK.formId || FEEDBACK.formId.indexOf('PASTE_') === 0)
+      ? 'GitHub' : 'a Google Form';
+    note.textContent = 'The first two open ' + where + ' in a new tab' +
+      (rate && !rate.hidden ? ', the third the Chrome Web Store' : '') +
+      '. Randsight sends nothing on its own.';
   }
 }
 wireFeedback();

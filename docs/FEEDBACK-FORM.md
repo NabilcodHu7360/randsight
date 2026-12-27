@@ -143,6 +143,21 @@ at all.
 
 ---
 
+## The third link
+
+"Rate the extension" is not configured here and needs nothing pasted. A
+published extension's `chrome.runtime.id` **is** its Web Store listing id, so
+the link builds itself.
+
+It also hides itself when it cannot build a real one. An extension installed
+from the store has `update_url` in the manifest Chrome hands back; an unpacked
+build does not. So while you are loading the zip yourself the link is absent,
+and for real users it points at your listing's reviews page. A "Rate the
+extension" link that 404s is worse than no link.
+
+If you ever need to override it — a second listing, say — set `storeId` in the
+same `FEEDBACK` block.
+
 ## What the extension does and does not do
 
 It opens a URL in a new tab. That is all.
