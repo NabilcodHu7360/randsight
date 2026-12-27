@@ -604,7 +604,17 @@
           : 'Waiting for your active Pokemon.'
       };
     }
-    if (!foes.length) return { available: false, reason: 'Waiting for an opposing Pokemon to switch in.' };
+    if (!foes.length) {
+      var theirs = (cards || []).filter(function (c) { return c.active && c.fainted; })[0];
+      var left = 6 - (cards || []).filter(function (c) { return c.fainted; }).length;
+      return {
+        available: false,
+        reason: theirs
+          ? theirs.species + ' fainted. The next one is coming in' +
+            (left > 0 ? ' \u2014 they have ' + left + ' left.' : '.')
+          : 'Waiting for an opposing Pokemon to switch in.'
+      };
+    }
 
     // Every pairing that is actually on the field, so the UI can offer them.
     var pairs = [];
@@ -916,6 +926,15 @@
       // on the same "waiting for..." screen, which told the reader to expect
       // something that was never going to arrive.
       ended: !!room.ended,
+      // Which side is between Pokemon. "No team data yet" was shown while the
+      // full team sat in memory -- the team was never the missing piece.
+      lull: (function () {
+        var mineDown = awaitingReplacement(room);
+        if (mineDown) return { side: 'mine', species: mineDown };
+        var t = (cards || []).filter(function (c) { return c.active && c.fainted; })[0];
+        if (t && !foes.length) return { side: 'theirs', species: t.species };
+        return null;
+      }()),
       winner: room.winner || '',
       tied: !!room.ended && !room.winner,
       mons: cards,

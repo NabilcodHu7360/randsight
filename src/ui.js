@@ -1210,12 +1210,23 @@
     // Compare absorbs Switch: "who wins this matchup" and "who should come in"
     // are the same decision at two depths, and splitting them meant checking
     // two tabs to make one choice.
-    renderCompare(view.compare);
     var sw = view.switches;
+    // Once the battle is decided, "who should come in" has no answer worth
+    // giving. It kept being answered in the five of twenty battles we LOSE,
+    // because their Pokemon is still standing and the ranking still computes.
+    // The Sets tab keeps everything learned, which is what review needs.
+    if (view.ended) { sw = null; }
+    if (sw) renderCompare(view.compare);
     if (!sw || !sw.rows || !sw.rows.length) {
       var e = h('div', 'rs-empty');
       var over = overLine(view);
-      e.appendChild(h('b', null, over ? over.head : 'No team data yet'));
+      // Between Pokemon is not the same as knowing nothing. The team is in
+      // memory either way, so the heading says what is actually happening.
+      var lull = view.lull;
+      var head = over ? over.head
+        : (lull ? (lull.side === 'mine' ? 'Choose a replacement' : 'They are switching')
+          : 'No team data yet');
+      e.appendChild(h('b', null, head));
       e.appendChild(document.createTextNode(over ? over.body :
         ((view.damage && view.damage.reason) || 'Your team appears once the battle starts.')));
       body.appendChild(e);
@@ -1360,11 +1371,14 @@
   }
 
   function renderDamage(view) {
-    var d = view.damage;
+    var d = view.ended ? null : view.damage;
     if (!d || !d.available) {
       var e = h('div', 'rs-empty');
       var overD = overLine(view);
-      e.appendChild(h('b', null, overD ? overD.head : 'No matchup yet'));
+      var lullD = view.lull;
+      e.appendChild(h('b', null, overD ? overD.head
+        : (lullD ? (lullD.side === 'mine' ? 'Choose a replacement' : 'They are switching')
+          : 'No matchup yet')));
       e.appendChild(document.createTextNode(overD ? overD.body :
         ((d && d.reason) || 'Waiting for both active Pokemon.')));
       body.appendChild(e);
