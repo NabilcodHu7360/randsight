@@ -45,23 +45,26 @@ A Random Battle overlay that keeps a running estimate of the opposing team, with
 ```
 Know what the other team is holding before it costs you the game.
 
-Randsight reads your Random Battle and keeps a live estimate of the opponent's sets. Every move, item and Tera they reveal narrows it, so by the time a decision matters you are not guessing.
+Randsight reads your Pokémon Showdown Random Battle and keeps a live estimate of the opponent's sets, tightening it every time they reveal a move, an item or a Tera. It is not a static lookup: Random Battles pick a role, draw moves to fit it, then choose an item from those moves, so what you have already seen changes what is still possible. The tool everyone else uses shows the same percentages every game. Randsight models the battle in front of you.
 
-It is not a lookup table. Random Battles pick a role, draw moves to fit it, then choose an item from those moves, so what you have already seen changes what is still possible. Randsight models that. The tool everyone else uses shows the same percentages every game. These answer yours.
+WHAT YOU GET
+• SETS — every move they could still have, with real odds. Seen moves lock in; the rest carry probabilities that move as the battle does.
+• DAMAGE — do I survive, and do I kill? Both directions, weighted across every item and ability they might hold, plus who moves first.
+• SWITCH — your active against theirs: six stats side by side, both type lines, and three lines that settle it — hit them with, watch out for, will not work. Below it, your whole bench ranked by what survives.
+• AFTER THE BATTLE — the panel becomes your record: opponent, turns, rating change, replay link, your last fifty games. Kept on your machine.
+• Seven themes and a resizable panel that stays out of the game's way.
 
-SETS. Every move they could still have, with real odds. Seen moves lock in; the rest carry probabilities that move as the battle does.
+NEW IN 1.8
+• The side-by-side compare
+• The post-battle record
+• Seven themes
+• Correct results — losses and forfeits are no longer reported as ties
 
-DAMAGE. Do I survive, and do I kill? Both directions, weighted across every item and ability they might be holding, and who moves first.
+PROVEN, NOT CLAIMED
+• Names their item 88 times in 100, where the standard method manages 84.7
+• Damage lands inside Showdown's own engine 96 times in 100
 
-SWITCH. Your active against theirs, six stats side by side, with three lines that settle it: hit them with, watch out for, will not work. Below it, your whole bench ranked by what survives.
-
-AFTER THE BATTLE. The panel becomes your record: opponent, turns, rating change, replay link, your last fifty games. Kept on your machine.
-
-NEW IN 1.8: the side-by-side compare, the post-battle record, seven themes, and correct results (losses and forfeits are no longer called ties).
-
-Measured, not claimed. It names their item 88 times in 100 where the standard method gets 84.7, and its damage lands inside Showdown's own engine 96 times in 100.
-
-All fourteen Random Battle formats, gen 1 through 9. No account, no telemetry, no ads, no server. Nothing about your battle leaves your machine.
+Every Random Battle format, gen 1 through 9. No account, no telemetry, no ads, no server — nothing about your battle leaves your machine.
 ```
 
 ---
