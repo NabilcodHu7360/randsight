@@ -246,6 +246,16 @@
    * One attacker move against one defender.
    * Returns null for moves that deal no damage (status moves, failures).
    */
+  /** [min, max] for a move whose hit count is random; null otherwise. */
+  function multihitRange(gen, moveName) {
+    try {
+      var dd = gen.moves.get(String(moveName).toLowerCase().replace(/[^a-z0-9]/g, ''));
+      var mh = dd && dd.multihit;
+      if (Array.isArray(mh) && mh.length === 2 && mh[1] > mh[0]) return [mh[0], mh[1]];
+    } catch (e) { /* not in the dex: treat as single-hit */ }
+    return null;
+  }
+
   function calcMove(gen, attacker, defender, moveName, fieldParts, attackerIsNear) {
     var L = lib();
     if (!L) return null;
@@ -263,8 +273,29 @@
         defenderSide: attackerIsNear ? fieldParts.farSide : fieldParts.nearSide
       }));
 
+      /* A 2-5 hit move is not a 3-hit move.
+         @smogon/calc defaults a variable multi-hit move to its AVERAGE count,
+         so Scale Shot was computed as three hits and reported 57-68% in a
+         battle where it landed five and dealt about 100%. The spread label
+         said "2-5" underneath, which is not the same as the number being
+         right: the range itself has to span the possibilities, or the Switch
+         tab calls something survivable that is not. Icicle Spear on Blissey
+         is 51-60% at three hits and 34-101% across two to five -- the top of
+         the real range is a KO the panel was hiding.
+
+         So: low roll at the fewest hits, high roll at the most. */
+      var spread = multihitRange(gen, moveName);
       var res = L.calculate(gen, attacker, defender, move, field);
       var dmg = res.damage;
+      var loRes = null, hiRes = null;
+      if (spread) {
+        try {
+          loRes = L.calculate(gen, attacker, defender,
+            new L.Move(gen, moveName, { hits: spread[0] }), field);
+          hiRes = L.calculate(gen, attacker, defender,
+            new L.Move(gen, moveName, { hits: spread[1] }), field);
+        } catch (e) { loRes = hiRes = null; }
+      }
       var total = Array.isArray(dmg)
         ? (Array.isArray(dmg[0]) ? dmg.reduce(function (a, d) { return a + d[d.length - 1]; }, 0) : dmg[dmg.length - 1])
         : dmg;
@@ -282,6 +313,15 @@
 
       var maxHP = defender.maxHP();
       var range = pctOf(dmg, maxHP);
+      // Widen to the real spread: fewest hits on a low roll, most on a high
+      // one. The middle estimate stays available as `midPct` for anything that
+      // wants the typical case rather than the bounds.
+      if (loRes && hiRes) {
+        var loR = pctOf(loRes.damage, maxHP);
+        var hiR = pctOf(hiRes.damage, maxHP);
+        range = { lo: Math.min(loR.lo, range.lo), hi: Math.max(hiR.hi, range.hi),
+                  midLo: pctOf(dmg, maxHP).lo, midHi: pctOf(dmg, maxHP).hi };
+      }
       var desc = '';
       try { desc = res.desc(); } catch (e) { desc = ''; }
 
@@ -296,15 +336,19 @@
         category: move.category,
         loPct: range.lo,
         hiPct: range.hi,
+        // The average-hit-count figures, kept for anything that wants the
+        // typical case. The headline range is the real spread.
+        midLoPct: typeof range.midLo === 'number' ? range.midLo : range.lo,
+        midHiPct: typeof range.midHi === 'number' ? range.midHi : range.hi,
         ko: ko,
         desc: desc,
         // Needed by the Switch tab's endure check: Focus Sash and Sturdy stop
         // ONE strike, so a multi-hit move goes straight through them.
         hits: move.hits || 1,
-        // '2-5' when the count is random and the number above assumes 3,
-        // '' when a single strike, 'N' when fixed. A 2-5 move really can land
-        // twice or five times, so the figure shown is a middle estimate and
-        // should not read as exact.
+        // '2-5' when the count is random, '' when a single strike, 'N' when
+        // fixed. The range above now SPANS that spread rather than assuming
+        // the average, so this labels the cause of a wide range instead of
+        // warning that a narrow one is unreliable.
         hitSpread: (function () {
           try {
             var dd = gen.moves.get(String(moveName).toLowerCase().replace(/[^a-z0-9]/g, ''));

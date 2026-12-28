@@ -496,6 +496,53 @@ async function load(page, qs) {
     ok(prof.quadWeak.join(',') === 'Rock', `4x weaknesses are kept and marked (Vivillon: ${prof.quadWeak})`);
   }
 
+  console.log('\n[14] A 2-5 hit move is not a 3-hit move');
+  {
+    /* @smogon/calc defaults a variable multi-hit move to its AVERAGE count.
+       Scale Shot was therefore computed as three hits and reported 57-68% in
+       a battle where it landed five and dealt about 100%. The "2-5" label
+       underneath is not the same as the number being right.
+
+       It matters most on the Switch tab: Icicle Spear into Blissey is 51-60%
+       at three hits and reaches 101% at five, so "survives" was being said
+       about a Pokemon that can be killed outright. */
+    const mh = await page.evaluate(() => {
+      const D = window.RSDamage, L = window.RSCalcLib, g = L.Generations.get(9);
+      const F = { opts: { gameType: 'Singles' }, nearSide: {}, farSide: {} };
+      const run = (mv, a, d) => {
+        const A = new L.Pokemon(g, a, { level: 80 });
+        const B = new L.Pokemon(g, d, { level: 80 });
+        const r = D.calcMove(g, A, B, mv, F, true);
+        return r && { lo: r.loPct, hi: r.hiPct, midLo: r.midLoPct, midHi: r.midHiPct,
+                      spread: r.hitSpread };
+      };
+      return {
+        scale: run('Scale Shot', 'Cinderace', 'Kyurem-White'),
+        spear: run('Icicle Spear', 'Cloyster', 'Blissey'),
+        bomb: run('Population Bomb', 'Maushold', 'Uxie'),
+        single: run('Close Combat', 'Cinderace', 'Blissey')
+      };
+    });
+
+    ok(mh.scale && mh.scale.spread === '2\u20135' &&
+       mh.scale.lo < mh.scale.midLo - 5 && mh.scale.hi > mh.scale.midHi + 5,
+      'a 2-5 move spans fewest-hits to most-hits, not the average: Scale Shot ' +
+      Math.round(mh.scale.lo) + '-' + Math.round(mh.scale.hi) + '% around a typical ' +
+      Math.round(mh.scale.midLo) + '-' + Math.round(mh.scale.midHi) + '%');
+
+    ok(mh.spear && mh.spear.hi >= 100 && mh.spear.midHi < 100,
+      'and the top of that range can be a KO the average hides: Icicle Spear reaches ' +
+      Math.round(mh.spear.hi) + '% where three hits give ' + Math.round(mh.spear.midHi) + '%');
+
+    ok(mh.bomb && Math.abs(mh.bomb.lo - mh.bomb.midLo) < 0.01 &&
+       Math.abs(mh.bomb.hi - mh.bomb.midHi) < 0.01,
+      'a FIXED multi-hit move is unchanged, because its count was never in doubt ' +
+      '(Population Bomb ' + Math.round(mh.bomb.lo) + '-' + Math.round(mh.bomb.hi) + '%)');
+
+    ok(mh.single && Math.abs(mh.single.lo - mh.single.midLo) < 0.01 && !mh.single.spread,
+      'and so is a single-hit move');
+  }
+
   await browser.close();
   server.close();
   console.log('\n' + (failures ? `${failures} FAILURE(S)` : 'all checks passed'));
