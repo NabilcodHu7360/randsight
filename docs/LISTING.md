@@ -43,28 +43,28 @@ A Random Battle overlay that keeps a running estimate of the opposing team, with
 ## Detailed description
 
 ```
-Know what the other team is holding before it costs you the game.
+Randsight is a live set-prediction and damage-calculation overlay for Pokémon Showdown Random Battles.
 
-Randsight reads your Pokémon Showdown Random Battle and keeps a live estimate of the opponent's sets, tightening it every time they reveal a move, an item or a Tera. It is not a static lookup: Random Battles pick a role, draw moves to fit it, then choose an item from those moves, so what you have already seen changes what is still possible. The tool everyone else uses shows the same percentages every game. Randsight models the battle in front of you.
+During a battle, Randsight analyzes revealed moves, items, abilities, Tera types, and other battle events to estimate what each opposing Pokémon may still be carrying. Its predictions update as new information appears, helping you make better-informed decisions without pretending that uncertain outcomes are guaranteed.
 
-WHAT YOU GET
-• SETS — every move they could still have, with real odds. Seen moves lock in; the rest carry probabilities that move as the battle does.
-• DAMAGE — do I survive, and do I kill? Both directions, weighted across every item and ability they might hold, plus who moves first.
-• SWITCH — your active against theirs: six stats side by side, both type lines, and three lines that settle it — hit them with, watch out for, will not work. Below it, your whole bench ranked by what survives.
-• AFTER THE BATTLE — the panel becomes your record: opponent, turns, rating change, replay link, your last fifty games. Kept on your machine.
-• Seven themes and a resizable panel that stays out of the game's way.
+Key features:
 
-NEW IN 1.8
-• The side-by-side compare
-• The post-battle record
-• Seven themes
-• Correct results — losses and forfeits are no longer reported as ties
+• Live predictions for possible moves, items, abilities, roles, Tera types, and Speed
+• Damage calculations for the current matchup in both directions
+• Threat rankings that consider both potential damage and the likelihood of each move
+• A side-by-side comparison of your active Pokémon and theirs — six stats, both type lines, items and abilities, and the type matchups that decide it
+• Switch suggestions based on survivability and Speed
+• A post-battle record of each game — opponent, turns, rating change, and replay link — kept on your device
+• Tracking for Terastallization, Choice-item locks, consumed items, revealed abilities, and remaining PP
+• Support for multiple Random Battle generations and formats
+• Seven themes and a resizable panel
+• Clear labels whenever results are approximate or depend on unknown information
 
-PROVEN, NOT CLAIMED
-• Names their item 88 times in 100, where the standard method manages 84.7
-• Damage lands inside Showdown's own engine 96 times in 100
+Randsight does not play the game for you. It never selects moves, controls battles, or interacts with Pokémon Showdown's connection. It only reads the battle information displayed in your browser and presents its analysis in an overlay.
 
-Every Random Battle format, gen 1 through 9. No account, no telemetry, no ads, no server — nothing about your battle leaves your machine.
+Privacy is kept simple: Randsight has no accounts, analytics, telemetry, or advertising. Its settings remain on your device. The extension only retrieves public Random Battle data and Pokémon sprite images required for its features.
+
+Randsight is source-available, released under the PolyForm Strict License 1.0.0. It is not affiliated with Pokémon Showdown, Smogon, Nintendo, The Pokémon Company, or Game Freak.
 ```
 
 ---
