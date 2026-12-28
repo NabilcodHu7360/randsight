@@ -585,8 +585,9 @@ See [PRIVACY.md](PRIVACY.md) for the full account, including what is kept in
 
 ## Licence
 
-Randsight is **source-available**: you may read the code and run it for your own
-use, but not redistribute it or ship your own version. See [LICENSE](LICENSE).
+Randsight is licensed under the **PolyForm Strict License 1.0.0**: you may read the
+code and run it for your own use, but not redistribute it or make your own version.
+See [LICENSE](LICENSE).
 
 Third-party notices for everything shipped inside the package, or used to generate data
 shipped inside it, are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
@@ -594,7 +595,7 @@ shipped inside it, are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 ## Credits
 
 Randsight is by **Mohammad Nabil Islam** ([@NabilcodHu7360](https://github.com/NabilcodHu7360)),
-source-available — see [LICENSE](LICENSE).
+under the PolyForm Strict License 1.0.0 — see [LICENSE](LICENSE).
 
 Damage calculation by [@smogon/calc](https://github.com/smogon/damage-calc) (MIT), vendored as
 a committed bundle so the extension loads unpacked with no build step. The damage formula is
