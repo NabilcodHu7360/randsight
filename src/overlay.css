@@ -1318,3 +1318,97 @@ button.rs-rost:hover { background: var(--rs-bg-3); }
 .rs-result b { display: block; font-size: var(--rs-t-name); }
 .rs-result-won b { color: var(--rs-known); }
 .rs-result-forfeitWon b { color: var(--rs-known); }
+
+/* ---------------- what to hit it with ----------------
+   Not a type chart. An 18x18 grid is reference data you go and consult; the
+   panel already knows which two Pokemon are in front of you, so this is the
+   four that matter for THIS matchup, on one line a side.
+
+   The type colour is on the DOT, never on the text: Electric reads fine on a
+   dark panel and lands near 1.6:1 on the paper theme. The label keeps the
+   panel's own foreground and the multiplier is spelled out, so the chip
+   survives seven themes and a colourblind reader without a per-theme table of
+   adjusted hues. */
+.rs-eff {
+  margin-top: var(--rs-s3);
+  padding-top: var(--rs-s3);
+  border-top: 1px solid var(--rs-line);
+}
+.rs-eff-row { display: flex; align-items: baseline; gap: var(--rs-s2); padding: var(--rs-s1) 0; }
+.rs-eff-who {
+  flex: 0 0 auto;
+  width: 84px;
+  font-size: var(--rs-t-sub);
+  color: var(--rs-fg-faint);
+}
+.rs-eff-box { display: flex; flex-wrap: wrap; gap: var(--rs-s2); min-width: 0; }
+.rs-eff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px 1px 4px;
+  border: 1px solid var(--rs-line);
+  border-radius: 999px;
+  font-size: var(--rs-t-sub);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.rs-eff-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
+.rs-eff-t { color: var(--rs-fg); }
+.rs-eff-x { color: var(--rs-fg-dim); font-variant-numeric: tabular-nums; }
+/* A weakness is the actionable one, so it gets the weight. An immunity is a
+   dead end and is demoted rather than coloured alarmingly. */
+.rs-eff-weak { border-color: var(--rs-edge); }
+.rs-eff-weak .rs-eff-x { font-weight: 650; color: var(--rs-fg); }
+.rs-eff-immune .rs-eff-t,
+.rs-eff-immune .rs-eff-x { color: var(--rs-fg-dim); }
+.rs-eff-immune { border-style: dashed; }
+.rs-eff-none { font-size: var(--rs-t-sub); color: var(--rs-fg-dim); }
+
+/* The kit: prose on hover, not permanently in the view. */
+.rs-cmp-has-d .rs-cmp-fact-d {
+  display: none;
+}
+.rs-cmp-has-d:hover .rs-cmp-fact-d,
+.rs-cmp-has-d:focus-visible .rs-cmp-fact-d { display: block; }
+.rs-cmp-has-d .rs-cmp-fact-n { border-bottom: 1px dotted var(--rs-fg-faint); }
+.rs-cmp-has-d:focus-visible { outline: 2px solid var(--rs-focus); outline-offset: 2px; border-radius: var(--rs-r-sm); }
+
+/* ---------------- after the battle ----------------
+   The match that just ended, then the ones before it. Under the result, not
+   behind a fourth tab: a tab costs width in the bar on every turn of every
+   battle to hold something you look at once, afterwards. */
+.rs-result { text-align: left; }
+.rs-result b { display: block; text-align: center; margin-bottom: var(--rs-s3); }
+.rs-h-sum {
+  border-top: 1px solid var(--rs-line);
+  padding-top: var(--rs-s3);
+}
+.rs-h-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--rs-s3); padding-bottom: var(--rs-s2); }
+.rs-h-vs { font-weight: 650; }
+.rs-h-dim { font-size: var(--rs-t-sub); color: var(--rs-fg-faint); }
+.rs-h-rate { font-variant-numeric: tabular-nums; }
+.rs-h-delta { margin-left: 3px; font-size: var(--rs-t-sub); }
+.rs-h-up .rs-h-delta { color: var(--rs-known); }
+.rs-h-down .rs-h-delta { color: var(--rs-fg-dim); }
+.rs-h-replay { font-size: var(--rs-t-sub); }
+.rs-h-past { margin-top: var(--rs-s3); padding-top: var(--rs-s3); border-top: 1px solid var(--rs-line); }
+.rs-h-t {
+  font-size: var(--rs-t-sub);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--rs-fg-faint);
+  margin-bottom: var(--rs-s2);
+}
+.rs-h-row {
+  display: grid;
+  grid-template-columns: 54px 1fr auto auto;
+  align-items: baseline;
+  gap: var(--rs-s3);
+  padding: var(--rs-s1) 0;
+  font-size: var(--rs-t-sub);
+}
+.rs-h-res { font-weight: 650; }
+.rs-h-won .rs-h-res, .rs-h-forfeitWon .rs-h-res { color: var(--rs-known); }
+.rs-h-opp { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rs-h-when { color: var(--rs-fg-faint); }

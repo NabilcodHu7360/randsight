@@ -1017,6 +1017,69 @@
      nothing useful plotted against 255. */
   var comparedKit = false;
 
+  /* The eighteen types, as they are coloured everywhere in this game.
+     Used for the DOT on a chip, never for its text: Electric on a dark panel
+     is fine and the same yellow on the paper theme is about 1.6:1. The dot
+     carries the colour, the label keeps the panel's own foreground, and the
+     multiplier is written out -- so the chip survives a colourblind reader and
+     seven themes without a per-theme table of adjusted hues. */
+  var TYPE_HUE = {
+    Normal: '#9fa06f', Fire: '#ee8130', Water: '#6390f0', Electric: '#e8c020',
+    Grass: '#7ac74c', Ice: '#79d0cd', Fighting: '#d13c35', Poison: '#b44cb0',
+    Ground: '#d8b45a', Flying: '#a98ff3', Psychic: '#f95587', Bug: '#a6b91a',
+    Rock: '#b6a136', Ghost: '#8268a8', Dragon: '#7a46fc', Dark: '#8a6e59',
+    Steel: '#9fa0bb', Fairy: '#d685ad'
+  };
+
+  function xLabel(x) {
+    if (x === 0) return '\u00d70';
+    if (x === 0.25) return '\u00bc';
+    if (x === 0.5) return '\u00bd';
+    return '\u00d7' + x;
+  }
+
+  function typeChip(t, x, kind) {
+    var chip = h('span', 'rs-eff-chip rs-eff-' + kind);
+    var dot = h('i', 'rs-eff-dot');
+    dot.style.background = TYPE_HUE[t] || 'currentColor';
+    dot.setAttribute('aria-hidden', 'true');
+    chip.appendChild(dot);
+    chip.appendChild(h('span', 'rs-eff-t', t));
+    chip.appendChild(h('span', 'rs-eff-x', xLabel(x)));
+    return chip;
+  }
+
+  /* One line a side. Weaknesses first and capped: the four that hurt most is
+     a decision, the full list of sixteen is a table. */
+  function effRow(label, prof) {
+    if (!prof) return null;
+    var row = h('div', 'rs-eff-row');
+    row.appendChild(h('span', 'rs-eff-who', label));
+    var box = h('span', 'rs-eff-box');
+    var any = false;
+    (prof.weak || []).slice(0, 4).forEach(function (w) {
+      box.appendChild(typeChip(w.type, w.x, 'weak')); any = true;
+    });
+    (prof.immune || []).forEach(function (m) {
+      box.appendChild(typeChip(m.type, 0, 'immune')); any = true;
+    });
+    if (!any) box.appendChild(h('span', 'rs-eff-none', 'no weaknesses'));
+    row.appendChild(box);
+    return row;
+  }
+
+  function renderEffect(c) {
+    var e = c && c.effect;
+    if (!e || (!e.mine && !e.theirs)) return null;
+    var wrap = h('div', 'rs-eff');
+    wrap.setAttribute('aria-label', 'Type weaknesses');
+    var a = effRow('Hit them with', e.theirs);
+    var b = effRow('Watch out for', e.mine);
+    if (a) wrap.appendChild(a);
+    if (b) wrap.appendChild(b);
+    return wrap.children.length ? wrap : null;
+  }
+
   function renderCompare(c) {
     comparedKit = false;
     if (!c || !c.mine || !c.mine.stats) return;
@@ -1192,6 +1255,11 @@
       solo ? '' : String(tt2)));
     wrap.appendChild(tot);
 
+    // Between the stats and the kit: it answers "what do I hit it with",
+    // which is the next question after "who is bigger".
+    var eff = renderEffect(c);
+    if (eff) wrap.appendChild(eff);
+
     // What each side's kit actually does. The names alone were already on the
     // cards; the text is the part that changes a decision, and it was only
     // ever reachable by hovering -- and never at all for your own Pokemon.
@@ -1203,17 +1271,26 @@
       if (!rows.length) return;
       var box = h('div', 'rs-cmp-kit' + (pair[0] === 'Theirs' ? ' rs-cmp-kit-them' : ''));
       box.appendChild(h('div', 'rs-cmp-kit-t', pair[0]));
+      /* Names and probabilities on the line, the prose on hover.
+         Four descriptions at full length were the single biggest block on this
+         tab -- about 150px before the bench table, which is the part you came
+         for. The text is one gesture away and still in the DOM for a screen
+         reader, rather than permanently occupying the view. */
       rows.forEach(function (r) {
         var line = h('div', 'rs-cmp-fact');
         var nm = h('span', 'rs-cmp-fact-n', r.name);
         line.appendChild(nm);
-        // A certainty of 1 is not worth printing; a posterior is the whole
-        // point, and it is what a plain list of possible abilities cannot say.
         if (!r.revealed && typeof r.prob === 'number' && r.prob < 1) {
           line.appendChild(h('span', 'rs-cmp-fact-p', Math.round(r.prob * 100) + '%'));
         }
         if (r.info && r.info.short) {
-          line.appendChild(h('span', 'rs-cmp-fact-d', r.info.short));
+          line.classList.add('rs-cmp-has-d');
+          var d = h('span', 'rs-cmp-fact-d', r.info.short);
+          line.appendChild(d);
+          // Native tooltip as well, so it works on a keyboard and on touch
+          // where :hover never fires.
+          line.title = r.name + ' \u2014 ' + r.info.short;
+          line.tabIndex = 0;
         }
         box.appendChild(line);
       });
@@ -1247,6 +1324,7 @@
       if (over) {
         e.className = 'rs-empty rs-result rs-result-' + over.bucket;
         e.appendChild(h('b', null, over.line));
+        renderHistory(view, e);
       } else {
         // Between Pokemon is not the same as knowing nothing. The team is in
         // memory either way, so the heading says what is happening.
@@ -1418,6 +1496,79 @@
     return list[hash % list.length];
   }
 
+  var OUTCOME_WORD = { won: 'Won', lost: 'Lost', forfeitWon: 'Won', forfeitLost: 'Forfeited',
+    tie: 'Tie', unknown: '\u2014' };
+
+  function ago(ts) {
+    var m = Math.max(0, Math.round((Date.now() - ts) / 60000));
+    if (m < 1) return 'just now';
+    if (m < 60) return m + 'm ago';
+    var hr = Math.round(m / 60);
+    if (hr < 24) return hr + 'h ago';
+    return Math.round(hr / 24) + 'd ago';
+  }
+
+  function ratingBit(r) {
+    if (!r || typeof r.after !== 'number') return null;
+    var d = r.after - r.before;
+    var el = h('span', 'rs-h-rate' + (d > 0 ? ' rs-h-up' : (d < 0 ? ' rs-h-down' : '')));
+    el.appendChild(h('span', null, String(r.after)));
+    if (d) el.appendChild(h('span', 'rs-h-delta', (d > 0 ? '+' : '') + d));
+    return el;
+  }
+
+  /* The match just finished, then the ones before it.
+     Shown under the result rather than behind a fourth tab: a tab would cost
+     width in the bar on every turn of every battle to hold something you look
+     at once, afterwards. */
+  function renderHistory(view, into) {
+    var H = view.history;
+    if (!H || (!H.match && !(H.past && H.past.length))) return;
+
+    if (H.match) {
+      var m = H.match;
+      var sum = h('div', 'rs-h-sum');
+      var l1 = h('div', 'rs-h-line');
+      l1.appendChild(h('span', 'rs-h-vs', m.opponent ? 'vs ' + m.opponent : 'This battle'));
+      if (m.turns) l1.appendChild(h('span', 'rs-h-dim', m.turns + ' turns'));
+      if (m.left && (m.left[0] || m.left[1])) {
+        l1.appendChild(h('span', 'rs-h-dim', m.left[0] + '\u2013' + m.left[1] + ' left'));
+      }
+      sum.appendChild(l1);
+
+      var rr = h('div', 'rs-h-line');
+      var mine = ratingBit(m.myRating), theirs = ratingBit(m.theirRating);
+      if (mine) { rr.appendChild(h('span', 'rs-h-dim', 'you')); rr.appendChild(mine); }
+      if (theirs) { rr.appendChild(h('span', 'rs-h-dim', 'them')); rr.appendChild(theirs); }
+      if (rr.children.length) sum.appendChild(rr);
+
+      if (m.replay) {
+        var a = h('a', 'rs-h-replay', 'Open replay');
+        a.href = m.replay; a.target = '_blank'; a.rel = 'noopener';
+        // Only resolves if the replay was uploaded, which Showdown does not do
+        // on its own. Said here rather than letting a dead link say it.
+        a.title = 'Works once the replay has been uploaded from the battle screen';
+        sum.appendChild(a);
+      }
+      into.appendChild(sum);
+    }
+
+    if (H.past && H.past.length) {
+      var list = h('div', 'rs-h-past');
+      list.appendChild(h('div', 'rs-h-t', 'Earlier battles'));
+      H.past.forEach(function (p) {
+        var row = h('div', 'rs-h-row rs-h-' + (p.result || 'unknown'));
+        row.appendChild(h('span', 'rs-h-res', OUTCOME_WORD[p.result] || '\u2014'));
+        row.appendChild(h('span', 'rs-h-opp', p.opponent || 'unknown'));
+        var rb = ratingBit(p.myRating);
+        if (rb) row.appendChild(rb);
+        row.appendChild(h('span', 'rs-h-when', ago(p.at)));
+        list.appendChild(row);
+      });
+      into.appendChild(list);
+    }
+  }
+
   function overLine(view) {
     if (!view || !view.ended) return null;
     var bucket;
@@ -1439,6 +1590,7 @@
       if (overD) {
         e.className = 'rs-empty rs-result rs-result-' + overD.bucket;
         e.appendChild(h('b', null, overD.line));
+        renderHistory(view, e);
       } else {
         var lullD = view.lull;
         e.appendChild(h('b', null, lullD

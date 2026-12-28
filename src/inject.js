@@ -373,6 +373,7 @@
           winner: winner,
           tie: res.tie,
           forfeit: !!res.forfeit,
+          ratings: ratingsOf(battle),
           won: !!winner && !!mine && toId(winner) === toId(mine.name),
           isReplay: !!battle.isReplay,
           focused: !!focus && String(roomid) === focus,
@@ -474,6 +475,25 @@
       c.hp = 0;
       return c;
     });
+  }
+
+  /* Both ratings and their change, read out of the |raw| lines Showdown sends
+     when a rated battle ends ("Alice's rating: 1342 &rarr; 1360"). They are
+     HTML, so the numbers are taken with a regex rather than by parsing: this
+     runs in the page and must never build DOM from server text. */
+  function ratingsOf(battle) {
+    var q = (battle && battle.stepQueue) || [];
+    var out = {};
+    for (var i = q.length - 1; i >= 0 && i > q.length - 60; i--) {
+      var line = String(q[i] || '');
+      if (line.indexOf('|raw|') !== 0) continue;
+      var m = /([^<>|]+?)'s rating:\s*(\d+)\s*(?:&rarr;|\u2192|->)\s*<strong>?(\d+)/i.exec(line);
+      if (m) {
+        var who = m[1].replace(/<[^>]*>/g, '').trim();
+        if (who && !out[who]) out[who] = { before: +m[2], after: +m[3] };
+      }
+    }
+    return out;
   }
 
   /** Who actually won, read from the step queue the client keeps. */

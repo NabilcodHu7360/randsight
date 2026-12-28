@@ -1,6 +1,6 @@
 # Privacy Policy — Randsight
 
-_Last updated: 2026-12-27_
+_Last updated: 2026-12-28_
 
 ## The short version
 
@@ -19,6 +19,19 @@ policy once you are on it — with the extension's version, the kind of report,
 and the last battle format filled in. Nothing is sent unless you complete that
 form and submit it yourself. Randsight does not post anything, does not queue a
 report for later, and never reads what you wrote.
+
+## The battle log
+
+When a battle ends, Randsight records one line about it on your own machine:
+the format, your opponent's display name, who won, the turn count, how many
+Pokémon each side had left, both players' ladder ratings if the battle was
+rated, and the battle's id so a replay link can be built from it. The last 50
+are kept; older ones drop off.
+
+It is stored in `chrome.storage.local` like everything else here, never
+uploaded, and removed when you uninstall the extension. It does mean your
+machine holds a short list of who you played, which is why it is capped and
+why it is named here rather than left for you to discover.
 
 ## What it stores, and where
 

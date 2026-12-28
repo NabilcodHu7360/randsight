@@ -125,6 +125,7 @@
       lastRenderKey = null;
       rerender();
     });
+    loadHistory();
     processCompletedBattles(latest.rooms || []);
     rerender();
   });
@@ -163,6 +164,75 @@
     chrome.storage.local.set({ rsEngagement: engagement });
   }
 
+  /* ---- battle history ---------------------------------------------------
+     Kept on this machine, in chrome.storage.local, and never sent anywhere.
+     It records the opponent's name, which is why it is capped and why
+     PRIVACY.md names it: it is a log of people you played, however ordinary
+     that is on a public ladder.
+
+     Not a fourth tab. A tab costs width in the bar on every turn to hold
+     something you want once, after the battle -- so it surfaces where the
+     result already appears, at the only moment it is interesting. */
+  var HISTORY_MAX = 50;
+  var history = [];
+  var historyReady = false;
+
+  function loadHistory() {
+    chrome.storage.local.get('rsHistory', function (got) {
+      history = Array.isArray(got && got.rsHistory) ? got.rsHistory : [];
+      historyReady = true;
+    });
+  }
+  function saveHistory() {
+    chrome.storage.local.set({ rsHistory: history.slice(0, HISTORY_MAX) });
+  }
+
+  function replayUrlFor(roomid) {
+    var id = String(roomid || '').replace(/^battle-/, '');
+    return id ? 'https://replay.pokemonshowdown.com/' + id : '';
+  }
+
+  function outcomeOf(room) {
+    if (room.tie) return 'tie';
+    if (room.forfeit) return room.won ? 'forfeitWon' : 'forfeitLost';
+    if (room.won) return 'won';
+    if (room.winner) return 'lost';
+    return 'unknown';
+  }
+
+  function recordBattle(room) {
+    if (!historyReady || !room.roomid) return;
+    if (history.some(function (h) { return h.id === room.roomid; })) return;
+
+    var mineName = (room.near && room.near.name) || '';
+    var foeName = (room.far && room.far.name) || '';
+    var alive = function (side) {
+      var list = (side && side.pokemon) || [];
+      var down = list.filter(function (x) { return x.fainted; }).length;
+      // What is left of six. Their unrevealed Pokemon are alive by definition:
+      // nothing has happened to them.
+      return Math.max(0, ((side && side.totalPokemon) || 6) - down);
+    };
+    var r = room.ratings || {};
+    history.unshift({
+      id: room.roomid,
+      at: Date.now(),
+      format: lastFormatSeen || room.tier || '',
+      me: mineName,
+      opponent: foeName,
+      result: outcomeOf(room),
+      turns: room.turn > 0 ? room.turn : 0,
+      // Margin as Pokemon left on each side -- "6-2" says more about how a
+      // battle went than the result alone.
+      left: [alive(room.near), alive(room.far)],
+      myRating: (mineName && r[mineName]) || null,
+      theirRating: (foeName && r[foeName]) || null,
+      replay: replayUrlFor(room.roomid)
+    });
+    if (history.length > HISTORY_MAX) history.length = HISTORY_MAX;
+    saveHistory();
+  }
+
   // Ask rarely, only after battles this user played. At the fourth completed
   // match we prefer to wait for a win; after two more matches a neutral prompt
   // is allowed so the request does not disappear forever after a losing run.
@@ -170,8 +240,13 @@
     if (!engagementReady || engagement.suppressed) return;
     var changed = false;
     (rooms || []).forEach(function (room) {
-      if (!room || !room.ended || room.isReplay || room.source !== 'client') return;
+      if (!room || !room.ended || room.isReplay) return;
       if (!room.myTeam || !room.myTeam.length || !room.roomid) return;
+      // Recorded on BOTH readers: a player whose client reader failed still
+      // played the battle. The engagement counter below stays client-only,
+      // because that is about asking at a good moment, not about the log.
+      recordBattle(room);
+      if (room.source !== 'client') return;
       if (engagement.countedRooms.indexOf(room.roomid) !== -1) return;
       engagement.countedRooms.push(room.roomid);
       if (engagement.countedRooms.length > 24) engagement.countedRooms.shift();
@@ -928,6 +1003,16 @@
           offField: !foeA.active
         } : null,
         speed: speedInfo,
+        /* What each side is weak to, as the matchup stands. Not a type chart:
+           an 18x18 grid is reference data you go and consult, and the panel
+           already knows which two Pokemon are in front of you. Tera is
+           respected, so a terastallized target shows its NEW weaknesses. */
+        effect: {
+          mine: globalThis.RSDamage.defensiveProfile(gen, meE.asSpecies, meE.tera),
+          theirs: themE
+            ? globalThis.RSDamage.defensiveProfile(gen, themE.asSpecies, themE.tera)
+            : null
+        },
         /* The Speed row cannot be a raw stat. advice.js already resolves speed
            properly -- Choice Scarf, Tailwind, paralysis, Trick Room -- and the
            raw number disagreed with it inside the same panel: 226 vs 174 in the
@@ -991,6 +1076,10 @@
       // A stable seed so the sign-off is picked once per battle and does not
       // reshuffle itself on every re-render.
       resultSeed: String(room.roomid || ''),
+      history: room.ended ? {
+        match: history.filter(function (h) { return h.id === room.roomid; })[0] || null,
+        past: history.filter(function (h) { return h.id !== room.roomid; }).slice(0, 6)
+      } : null,
       mons: cards,
       damage: damage,
       speed: speedInfo,
