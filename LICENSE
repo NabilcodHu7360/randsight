@@ -1,21 +1,46 @@
-MIT License
+Randsight Source-Available License, Version 1.0
 
-Copyright (c) 2026 Mohammad Nabil Islam
+Copyright (c) 2026 Mohammad Nabil Islam. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This license applies to the original source code, documentation, data files,
+and other materials of Randsight ("the Software") created by the copyright
+holder. It does NOT apply to the third-party components distributed with the
+Software, which remain licensed to you under their own terms as recorded in
+THIRD-PARTY-LICENSES.txt.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Permitted use. You may view and read the source code of the Software, and
+   you may install and run the Software for your own personal use.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. No redistribution. You may not copy, reproduce, publish, distribute,
+   upload, sublicense, rent, lease, sell, or otherwise make the Software
+   available to any third party, in whole or in any substantial part, in
+   source or built form. This includes, without limitation, publishing it or
+   any work based on it to any browser-extension store, application store,
+   website, or package registry.
+
+3. No derivative works for distribution. You may modify the Software only for
+   your own personal use. You may not distribute any modified version or any
+   work based on the Software.
+
+4. Notices. You may not remove or alter any copyright, license, or
+   attribution notices in the Software.
+
+5. Third-party components. Components distributed with the Software and listed
+   in THIRD-PARTY-LICENSES.txt — including the @smogon/calc damage calculator
+   and the pkmn/randbats Random Battle set data — are licensed to you under
+   their own terms, not under this license. Nothing in this license reduces
+   any right you have under those terms.
+
+6. Reservation of rights. All rights not expressly granted in this license are
+   reserved by the copyright holder.
+
+7. Termination. Any breach of this license automatically terminates the rights
+   granted to you under it.
+
+8. No warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN
+   NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR
+   OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE,
+   ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+   DEALINGS IN THE SOFTWARE.
