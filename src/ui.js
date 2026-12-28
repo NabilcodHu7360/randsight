@@ -33,13 +33,13 @@
     // panel pinned to a light client looks like it belongs to someone else.
     // The client marks it on <html>, which the isolated world can read
     // directly -- no bridge to the page needed.
-    { id: 'match', label: 'Match Showdown', cls: null,    light: null  },
-    { id: 'dark',  label: 'Dark',  cls: '',               light: false },
-    { id: 'slate', label: 'Slate', cls: 'rs-theme-slate', light: false },
-    { id: 'ember', label: 'Ember', cls: 'rs-theme-ember', light: false },
-    { id: 'orchid', label: 'Orchid', cls: 'rs-theme-orchid', light: false },
-    { id: 'light', label: 'Light', cls: 'rs-light',       light: true  },
-    { id: 'paper', label: 'Paper', cls: 'rs-theme-paper', light: true  }
+    { id: 'match', label: 'Adaptive', cls: null,    light: null  },
+    { id: 'dark',  label: 'Obsidian',  cls: '',               light: false },
+    { id: 'slate', label: 'Titanium', cls: 'rs-theme-slate', light: false },
+    { id: 'ember', label: 'Cinder', cls: 'rs-theme-ember', light: false },
+    { id: 'orchid', label: 'Anodize', cls: 'rs-theme-orchid', light: false },
+    { id: 'light', label: 'Acrylate', cls: 'rs-light',       light: true  },
+    { id: 'paper', label: 'Vellum', cls: 'rs-theme-paper', light: true  }
   ];
 
   function themeIndex() {
