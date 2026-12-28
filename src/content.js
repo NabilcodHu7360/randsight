@@ -779,8 +779,12 @@
     // list. Computed stats rather than base ones, because Random Battles level-
     // balance -- a base-108 attacker at L77 and a base-80 one at L88 compare
     // very differently from their base rows.
+    /* Built even with nobody opposite. When their active faints there is a
+       real gap before the replacement arrives, and both tabs used to go blank
+       through it -- at the exact moment you are deciding what to do next. Your
+       own side is still worth showing: stats, item, ability, and the team. */
     var compare = null;
-    compareBlock: if (foes.length && globalThis.RSDamage && globalThis.RSDamage.ready()) {
+    compareBlock: if (globalThis.RSDamage && globalThis.RSDamage.ready()) {
       /* Which two are being compared is the user's choice, not slot A against
          slot A. Taking mine[0] vs foes[0] was fine in singles by accident and
          wrong in doubles by default: four actives, one pairing shown, nothing
@@ -799,7 +803,7 @@
 
       var pIdx = (damage && damage.pairKey ? damage.pairKey.split(':') : ['0', '0']);
       var defN = (mine[+pIdx[0]] || mine[0] || null);
-      var defF = (foes[+pIdx[1]] || foes[0] || {});
+      var defF = (foes[+pIdx[1]] || foes[0] || null);
       /* Your active just fainted and you owe the game a replacement. Rather
          than compare nothing -- or worse, go on comparing the corpse -- default
          to the one the Switch tab is recommending, so the panel already shows
@@ -829,7 +833,9 @@
         return fallback;
       }
       var myA = resolve(myTeamAll, uiState.cmpN, defN);
-      var foeA = resolve(theirAll, uiState.cmpF, defF);
+      // May be null: nobody is out opposite while they pick a replacement.
+      var foeA = defF ? resolve(theirAll, uiState.cmpF, defF)
+        : (theirAll.filter(function (c) { return !c.fainted; })[0] || null);
 
       function rosterOf(list, chosen, isMine) {
         return list.slice(0, isMine ? 6 : 6).map(function (p) {
@@ -888,7 +894,7 @@
         };
       }
 
-      var meE = effective(myA), themE = effective(foeA);
+      var meE = effective(myA), themE = foeA ? effective(foeA) : null;
 
       compare = {
         mine: {
@@ -898,13 +904,15 @@
           types: meE.types, tera: meE.tera, transformed: meE.transformed,
           items: myItem, abilities: myAbil
         },
-        theirs: {
+        theirs: themE ? {
           species: themE.shown, level: themE.level,
           stats: globalThis.RSDamage.statsOf(gen, themE.asSpecies, themE.level, null,
             themE.transformed ? foeA.maxhp : null),
           types: themE.types, tera: themE.tera, transformed: themE.transformed,
-          items: foeA.items || [], abilities: foeA.abilities || []
-        },
+          items: foeA.items || [], abilities: foeA.abilities || [],
+          // Not on the field: shown for reference, not as a live matchup.
+          offField: !foeA.active
+        } : null,
         speed: speedInfo,
         /* The Speed row cannot be a raw stat. advice.js already resolves speed
            properly -- Choice Scarf, Tailwind, paralysis, Trick Room -- and the
@@ -915,7 +923,7 @@
            Only valid when the two being compared are the two on the field: pick
            a bench Pokemon and the speed analysis still belongs to the active
            pair, so it is withheld rather than misapplied. */
-        speedAdj: (speedInfo && myA.active && foeA.active) ? {
+        speedAdj: (speedInfo && myA.active && foeA && foeA.active) ? {
           mine: speedInfo.you.value,
           theirs: speedInfo.them.value,
           scarfValue: speedInfo.them.scarfValue,
@@ -927,7 +935,7 @@
         } : null,
         roster: {
           mine: rosterOf(myTeamAll, myA, true),
-          theirs: rosterOf(theirAll, foeA, false),
+          theirs: rosterOf(theirAll, foeA || {}, false),
           // Doubles is the case the picker exists for, but it earns its place
           // in singles too by reaching the bench.
           doubles: room.gameType === 'doubles'
@@ -961,7 +969,10 @@
         return null;
       }()),
       winner: room.winner || '',
-      tied: !!room.ended && !room.winner,
+      // An explicit fact now. Inferring it from "ended with nobody named" was
+      // wrong three ways: a loss, a forfeit and a disconnect all look like that.
+      tied: !!room.tie,
+      won: !!room.won,
       mons: cards,
       damage: damage,
       speed: speedInfo,

@@ -1305,3 +1305,9 @@ button.rs-rost:hover { background: var(--rs-bg-3); }
   outline: 2px solid var(--rs-known);
   outline-offset: -3px;
 }
+
+/* Nobody opposite yet: the right-hand name is a status, not a Pokemon. */
+.rs-cmp-wait { color: var(--rs-fg-faint); font-weight: 400; font-style: italic; }
+/* A footnote under the comparison, not the whole screen. */
+.rs-empty-note { padding: var(--rs-s3) 0 0; text-align: left; }
+.rs-empty-note b { display: block; }

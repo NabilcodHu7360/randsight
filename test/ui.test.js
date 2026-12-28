@@ -277,15 +277,22 @@ const server = http.createServer((req, res) => {
 
   console.log('\n[11] Respectful feedback prompt');
   {
-    // Four distinct completed battles are required. The test marks each as a
-    // win so the prompt can appear at the preferred moment rather than using
-    // the two-match neutral fallback.
+    /* Four distinct completed battles, each marked a win so the prompt appears
+       at the preferred moment rather than the neutral two-match fallback.
+
+       The win is declared the way the real client declares one: a |win| line
+       in the step queue. Setting battle.winner, which is what this test used
+       to do, declares nothing -- `winner` is a METHOD on the client, so the
+       property never existed and the reader that trusted it saw every
+       finished battle as a tie. A test that fakes a shape the client does not
+       produce is how that survived. */
     for (let i = 1; i <= 4; i++) {
       await page.evaluate(i => {
         const id = 'battle-gen9randombattle-feedback-' + i;
+        const me = (battle.mySide && battle.mySide.name) || 'You';
         battle.id = id;
         battle.ended = true;
-        battle.winner = 'You';
+        battle.stepQueue = (battle.stepQueue || []).concat(['|win|' + me]);
         roomObj.id = id;
         window.app.rooms = { [id]: roomObj };
         window.app.curRoom = roomObj;
@@ -500,28 +507,32 @@ const server = http.createServer((req, res) => {
        claiming the team was unknown when the whole team was known. */
     {
       const over = await page3.evaluate(() => {
-        const v = JSON.parse(JSON.stringify(window.__goodView));
-        v.switches = null; v.damage = { available: false, reason: 'x' };
-        v.ended = true; v.winner = 'Alice'; v.tied = false;
-        window.RSUI.render(v);
-        const sw = document.getElementById('rs-body').textContent.replace(/\s+/g, ' ');
-        // showTab re-renders from the live state, which would throw this
-        // synthetic view away -- so change tab first, then render into it.
-        window.__harness.showTab('Damage');
-        window.RSUI.render(v);
-        const dm = document.getElementById('rs-body').textContent.replace(/\s+/g, ' ');
-        window.__harness.showTab('Switch');
-        const t = JSON.parse(JSON.stringify(window.__goodView));
-        t.switches = null; t.ended = true; t.winner = ''; t.tied = true;
-        window.RSUI.render(t);
-        const tie = document.getElementById('rs-body').textContent.replace(/\s+/g, ' ');
-        return { sw, dm, tie };
+        function show(patch, tab) {
+          const v = Object.assign(JSON.parse(JSON.stringify(window.__goodView)),
+            { switches: null, damage: { available: false, reason: 'x' } }, patch);
+          if (tab) window.__harness.showTab(tab);   // re-renders live state...
+          window.RSUI.render(v);                     // ...so render after it
+          return document.getElementById('rs-body').textContent.replace(/\s+/g, ' ');
+        }
+        return {
+          lost: show({ ended: true, winner: 'Alice', tied: false, won: false }),
+          lostDmg: show({ ended: true, winner: 'Alice', tied: false, won: false }, 'Damage'),
+          won: show({ ended: true, winner: 'me', tied: false, won: true }, 'Switch'),
+          tie: show({ ended: true, winner: '', tied: true, won: false }),
+          unknown: show({ ended: true, winner: '', tied: false, won: false })
+        };
       });
-      ok(/Battle over/.test(over.sw) && /Alice won/.test(over.sw) && !/Waiting for/.test(over.sw),
-        'a finished battle says so on Switch rather than waiting for a switch-in');
-      ok(/Battle over/.test(over.dm) && !/Waiting for/.test(over.dm),
-        'and on Damage rather than waiting for both actives');
-      ok(/tie/i.test(over.tie), 'a tie is named as a tie, not as a win for nobody');
+      /* Every one of these used to read "It was a tie": the client stores no
+         winner property, so "ended and nobody named" was taken as a draw --
+         and that is also what a loss, a forfeit and a disconnect look like. */
+      ok(/You lost/.test(over.lost) && /Alice won/.test(over.lost) && !/tie/i.test(over.lost),
+        'a loss says you lost, and names the winner, instead of claiming a tie');
+      ok(/You lost/.test(over.lostDmg) && !/Waiting for/.test(over.lostDmg),
+        'and Damage says the same rather than waiting for both actives');
+      ok(/You won/.test(over.won), 'a win says you won');
+      ok(/tie/i.test(over.tie), 'a real tie is still named as a tie');
+      ok(!/tie/i.test(over.unknown) && /finished/.test(over.unknown),
+        'and an undecided result says only that the battle finished, claiming nothing');
     }
 
     await page3.close();

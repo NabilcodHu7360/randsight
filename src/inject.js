@@ -354,7 +354,14 @@
           .filter(Boolean);
         var near = readSide(battle.nearSide || battle.mySide || battle.p1, mine, ally);
         var far = readSide(battle.farSide || battle.p2, mine, ally);
-        var winner = typeof battle.winner === 'string' ? battle.winner : '';
+        /* battle.winner is a METHOD on the client (winner(name) logs the result
+           and sets ended), never a property, so `typeof === 'string'` was
+           always false and every finished battle came through with no winner.
+           content.js then read "ended, and nobody won" as a tie -- so a loss
+           read as a tie, and so did an opponent's forfeit, which is just a win
+           for the other side. The name is only ever in the step queue. */
+        var res = resultOf(battle);
+        var winner = res.winner;
         payloads.push({
           source: 'client',
           roomid: roomid || battle.id || '',
@@ -364,6 +371,7 @@
           turn: typeof battle.turn === 'number' ? battle.turn : -1,
           ended: !!battle.ended,
           winner: winner,
+          tie: res.tie,
           won: !!winner && !!mine && toId(winner) === toId(mine.name),
           isReplay: !!battle.isReplay,
           focused: !!focus && String(roomid) === focus,
@@ -429,7 +437,7 @@
   function room(id) {
     if (!proto.rooms[id]) {
       proto.rooms[id] = {
-        id: id, players: {}, mons: {}, turn: -1, ended: false,
+        id: id, players: {}, mons: {}, turn: -1, ended: false, tie: false,
         // Read off the wire, not guessed. Showdown sends all three at battle
         // start (sim/battle.ts: 'gametype', 'gen', 'tier'). These used to be
         // hardcoded 'singles' / 0 / '' at the payload, which meant the damage
@@ -465,6 +473,19 @@
       c.hp = 0;
       return c;
     });
+  }
+
+  /** Who actually won, read from the step queue the client keeps. */
+  function resultOf(battle) {
+    var q = (battle && battle.stepQueue) || [];
+    for (var i = q.length - 1; i >= 0; i--) {
+      var line = String(q[i] || '');
+      if (line.indexOf('|win|') === 0) {
+        return { winner: line.slice(5).trim(), tie: false };
+      }
+      if (line.indexOf('|tie') === 0) return { winner: '', tie: true };
+    }
+    return { winner: '', tie: false };
   }
 
   function mon(r, side, nick) {
@@ -918,7 +939,10 @@
         return;
       case 'win': case 'tie':
         r = room(roomid); r.ended = true;
-        r.winner = cmd === 'win' ? (p[2] || '') : '';
+        r.winner = cmd === 'win' ? String(p[2] || '').trim() : '';
+        // Recorded, not inferred. "Ended with no winner" is also what a
+        // forfeit and a disconnect look like.
+        r.tie = cmd === 'tie';
         protoDirty = true;
         return;
       case 'deinit': case 'noinit':
@@ -1014,7 +1038,7 @@
         source: 'protocol',
         roomid: rid, tier: r.tier || '', gen: r.gen || 0,
         gameType: r.gameType || 'singles',
-        turn: r.turn, ended: r.ended, winner: r.winner || '',
+        turn: r.turn, ended: r.ended, winner: r.winner || '', tie: !!r.tie,
         won: !!r.winner && !!proto.me && toId(r.winner) === proto.me,
         isReplay: false,
         focused: rid === focusedRoomId(),

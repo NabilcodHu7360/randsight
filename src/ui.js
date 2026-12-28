@@ -1019,7 +1019,11 @@
 
   function renderCompare(c) {
     comparedKit = false;
-    if (!c || !c.mine.stats || !c.theirs.stats) return;
+    if (!c || !c.mine || !c.mine.stats) return;
+    // One-sided while they are choosing a replacement. Your own numbers are
+    // still the thing you are deciding with, so they stay on screen instead
+    // of the tab going blank at the moment of the decision.
+    var solo = !c.theirs || !c.theirs.stats;
     var wrap = h('div', 'rs-cmp');
 
     /* The picker. One row per side, each a list of buttons, so a keyboard
@@ -1103,9 +1107,10 @@
     var head = h('div', 'rs-cmp-head');
     head.appendChild(h('span', 'rs-cmp-who', c.mine.species +
       (c.mine.level ? ' L' + c.mine.level : '')));
-    head.appendChild(h('span', 'rs-cmp-vs', 'vs'));
-    head.appendChild(h('span', 'rs-cmp-who rs-cmp-them', c.theirs.species +
-      (c.theirs.level ? ' L' + c.theirs.level : '')));
+    head.appendChild(h('span', 'rs-cmp-vs', solo ? '' : 'vs'));
+    head.appendChild(h('span', 'rs-cmp-who rs-cmp-them' + (solo ? ' rs-cmp-wait' : ''),
+      solo ? 'waiting for their next' : (c.theirs.species +
+        (c.theirs.level ? ' L' + c.theirs.level : ''))));
     wrap.appendChild(head);
 
     // Both sides can terastallize, and the label was only ever on theirs, so
@@ -1117,34 +1122,45 @@
       return t;
     }
     var types = h('div', 'rs-cmp-head rs-cmp-types');
-    types.title = '';
     types.appendChild(h('span', null, typeLine(c.mine)));
     types.appendChild(h('span', null, ''));
-    types.appendChild(h('span', null, typeLine(c.theirs)));
+    types.appendChild(h('span', null, solo ? '' : typeLine(c.theirs)));
     wrap.appendChild(types);
 
     var sa = c.speedAdj;
+    var soloTop = 0;
+    if (solo) {
+      STAT_ROWS.forEach(function (sr) {
+        soloTop = Math.max(soloTop, c.mine.stats[sr[0]] || 0);
+      });
+    }
     var mt = 0, tt2 = 0;
     STAT_ROWS.forEach(function (sr) {
-      var a = c.mine.stats[sr[0]] || 0, b = c.theirs.stats[sr[0]] || 0;
+      var a = c.mine.stats[sr[0]] || 0;
+      var b = solo ? 0 : (c.theirs.stats[sr[0]] || 0);
       // Speed is the one row where the raw stat is not the answer. Held items,
       // Tailwind and paralysis all move it, and turn order is decided on the
       // result -- so the row shows what advice.js resolved, or the panel would
       // contradict its own verdict.
       if (sr[0] === 'spe' && sa) { a = sa.mine || a; b = sa.theirs || b; }
       mt += a; tt2 += b;
-      var top = Math.max(a, b) || 1;
+      // Scaled against the pair; with nobody opposite, against your own best,
+      // so the bars still say which of YOUR stats is the big one.
+      var top = solo ? (soloTop || 1) : (Math.max(a, b) || 1);
       var row = h('div', 'rs-cmp-row');
 
-      var la = h('span', 'rs-cmp-n' + (a > b ? ' rs-cmp-win' : ''), String(a));
+      var la = h('span', 'rs-cmp-n' + (!solo && a > b ? ' rs-cmp-win' : ''), String(a));
       var lb = h('span', 'rs-cmp-bar rs-cmp-l');
-      lb.appendChild(bar('rs-cmp-fill' + (a > b ? ' rs-cmp-fw' : ''),
+      lb.appendChild(bar('rs-cmp-fill' + (!solo && a > b ? ' rs-cmp-fw' : ''),
         Math.round((a / top) * 100) + '%'));
       var k = h('span', 'rs-cmp-k', sr[1]);
       var rb = h('span', 'rs-cmp-bar rs-cmp-r');
-      rb.appendChild(bar('rs-cmp-fill' + (b > a ? ' rs-cmp-fw' : ''),
-        Math.round((b / top) * 100) + '%'));
-      var rn = h('span', 'rs-cmp-n' + (b > a ? ' rs-cmp-win' : ''), String(b));
+      if (!solo) {
+        rb.appendChild(bar('rs-cmp-fill' + (b > a ? ' rs-cmp-fw' : ''),
+          Math.round((b / top) * 100) + '%'));
+      }
+      var rn = h('span', 'rs-cmp-n' + (!solo && b > a ? ' rs-cmp-win' : ''),
+        solo ? '' : String(b));
 
       row.appendChild(la); row.appendChild(lb); row.appendChild(k);
       row.appendChild(rb); row.appendChild(rn);
@@ -1168,17 +1184,19 @@
     });
 
     var tot = h('div', 'rs-cmp-row rs-cmp-total');
-    tot.appendChild(h('span', 'rs-cmp-n' + (mt > tt2 ? ' rs-cmp-win' : ''), String(mt)));
+    tot.appendChild(h('span', 'rs-cmp-n' + (!solo && mt > tt2 ? ' rs-cmp-win' : ''), String(mt)));
     tot.appendChild(h('span', 'rs-cmp-bar rs-cmp-l'));
     tot.appendChild(h('span', 'rs-cmp-k', 'Total'));
     tot.appendChild(h('span', 'rs-cmp-bar rs-cmp-r'));
-    tot.appendChild(h('span', 'rs-cmp-n' + (tt2 > mt ? ' rs-cmp-win' : ''), String(tt2)));
+    tot.appendChild(h('span', 'rs-cmp-n' + (!solo && tt2 > mt ? ' rs-cmp-win' : ''),
+      solo ? '' : String(tt2)));
     wrap.appendChild(tot);
 
     // What each side's kit actually does. The names alone were already on the
     // cards; the text is the part that changes a decision, and it was only
     // ever reachable by hovering -- and never at all for your own Pokemon.
-    [['Yours', c.mine], ['Theirs', c.theirs]].forEach(function (pair) {
+    [['Yours', c.mine], ['Theirs', solo ? null : c.theirs]].forEach(function (pair) {
+      if (!pair[1]) return;
       var side = pair[1];
       var rows = (side.items || []).concat(side.abilities || [])
         .filter(function (r) { return r && r.name; });
@@ -1216,7 +1234,13 @@
     // because their Pokemon is still standing and the ranking still computes.
     // The Sets tab keeps everything learned, which is what review needs.
     if (view.ended) { sw = null; }
-    if (sw) renderCompare(view.compare);
+
+    // The comparison goes up FIRST and independently of the ranking. While
+    // they pick a replacement there is no ranking to give -- nothing is on the
+    // field to be ranked against -- and the tab used to blank entirely at that
+    // moment. Your own Pokemon's numbers are still what you are deciding with.
+    if (!view.ended) renderCompare(view.compare);
+
     if (!sw || !sw.rows || !sw.rows.length) {
       var e = h('div', 'rs-empty');
       var over = overLine(view);
@@ -1229,6 +1253,9 @@
       e.appendChild(h('b', null, head));
       e.appendChild(document.createTextNode(over ? over.body :
         ((view.damage && view.damage.reason) || 'Your team appears once the battle starts.')));
+      // Quieter when it is a footnote under a comparison than when it is the
+      // whole screen.
+      if (!over && body.querySelector('.rs-cmp')) e.className = 'rs-empty rs-empty-note';
       body.appendChild(e);
       return;
     }
@@ -1363,11 +1390,15 @@
      missing when the whole team is known. */
   function overLine(view) {
     if (!view || !view.ended) return null;
-    if (view.tied) return { head: 'Battle over', body: 'It was a tie.' };
-    return {
-      head: 'Battle over',
-      body: view.winner ? view.winner + ' won.' : 'This battle has finished.'
-    };
+    if (view.tied) return { head: 'It was a tie', body: 'Neither side won.' };
+    if (view.won) return { head: 'You won', body: 'Nice.' };
+    // Named winner and it is not us. A forfeit arrives this way too, which is
+    // correct: the other side still won.
+    if (view.winner) return { head: 'You lost', body: view.winner + ' won.' };
+    // Ended, and we genuinely do not know who took it. Say that rather than
+    // picking an outcome -- claiming a tie here is what made every loss read
+    // as a draw.
+    return { head: 'Battle over', body: 'This battle has finished.' };
   }
 
   function renderDamage(view) {

@@ -133,25 +133,16 @@ function wireFeedback() {
   if (point(s, F.reportUrl('Feature request', lastFormat))) shown++;
   var rated = point(rate, F.reviewUrl());
 
-  // Say where these go. "Opens a form" is not enough when the form is hosted
-  // by a third party.
-  if (note) {
-    var parts = [];
-    if (shown) parts.push((shown > 1 ? 'The report links open' : 'It opens') + ' a Google Form');
-    if (rated) parts.push((shown ? 'the rating link opens ' : 'It opens ') + 'the Chrome Web Store');
-    note.hidden = !(shown || rated);
-    note.textContent = parts.length
-      ? parts.join(', ') + ' in a new tab. Randsight sends nothing on its own.'
-      : '';
-  }
+  /* No standing explanation of where the links go. The links say what they
+     do, every one opens in a new tab, and PRIVACY.md carries the detail. A
+     line of small print under three plain links was clutter.
 
-  // Nothing to show at all: say why, so the section is not a mute heading.
-  var section = r && r.parentNode && r.parentNode.parentNode;
-  if (section && !shown && !rated) {
-    if (note) {
-      note.hidden = false;
-      note.textContent = 'Feedback form not set up yet — see docs/FEEDBACK-FORM.md.';
-    }
+     The note survives for one case only: nothing to show at all, where a mute
+     heading would otherwise be the whole section. */
+  if (note) {
+    var empty = !shown && !rated;
+    note.hidden = !empty;
+    note.textContent = empty ? 'Feedback links appear once the form is set up.' : '';
   }
 }
 wireFeedback();
