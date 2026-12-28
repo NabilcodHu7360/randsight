@@ -1378,6 +1378,9 @@ button.rs-rost:hover { background: var(--rs-bg-3); }
   color: var(--rs-fg-faint);
 }
 .rs-cmp-v { font-weight: 650; }
+/* The name is what you point at for the meaning, so it says it is pointable. */
+.rs-cmp-v-d { border-bottom: 1px dotted var(--rs-fg-faint); cursor: help; }
+.rs-cmp-v-d:focus-visible { outline: 2px solid var(--rs-focus); outline-offset: 2px; }
 .rs-cmp-none { font-weight: 400; color: var(--rs-fg-dim); }
 /* ONE line. The full text is on hover and in the title, so nothing is lost;
    what is gained is that the kit stops pushing the bench table off screen. */
@@ -1390,7 +1393,6 @@ button.rs-rost:hover { background: var(--rs-bg-3); }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.rs-cmp-why:hover { white-space: normal; }
 /* Each row holds its chips on one line: three labelled rows, three lines. */
 .rs-eff-box { flex-wrap: nowrap; overflow: hidden; }
 .rs-cmp-alt { padding-top: var(--rs-s1); font-size: var(--rs-t-sub); color: var(--rs-fg-faint); }

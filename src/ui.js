@@ -1048,13 +1048,113 @@
   // The few that are open strokes rather than closed shapes.
   var TYPE_STROKE = { Normal: 1, Ice: 1, Ground: 1, Flying: 1, Grass: 1, Bug: 1 };
 
-  /* The first sentence, which in dex text is the clause that matters. The
-     rest is usually a restatement or an edge case, and it is still on hover. */
-  function clause(text) {
-    var t = String(text || '').trim();
-    var stop = t.indexOf('. ');
-    if (stop > 0 && stop < t.length - 2) t = t.slice(0, stop + 1);
-    return t;
+  /* ONE thing worth knowing, derived rather than quoted.
+     The dex sentence is on hover now; this line is the consequence you would
+     otherwise have to work out -- that Sleep Powder will not land, that it
+     survives one hit from full, that it is locked into whatever it opened
+     with. Every entry here is a statement of fact about the named ability or
+     item, so it stays true; nothing is guessed. */
+  var ABILITY_NOTE = {
+    'Good as Gold':   'Status moves will not land on it at all.',
+    'Magic Bounce':   'Status moves bounce back at you.',
+    'Purifying Salt': 'Cannot be statused, and takes half from Ghost.',
+    'Comatose':       'Cannot be statused.',
+    'Sweet Veil':     'Cannot be put to sleep.',
+    'Insomnia':       'Cannot be put to sleep.',
+    'Vital Spirit':   'Cannot be put to sleep.',
+    'Immunity':       'Cannot be poisoned.',
+    'Water Veil':     'Cannot be burned.',
+    'Limber':         'Cannot be paralysed.',
+    'Levitate':       'Ground moves do nothing to it.',
+    'Flash Fire':     'Fire moves do nothing, and power up its own.',
+    'Water Absorb':   'Water moves heal it instead.',
+    'Volt Absorb':    'Electric moves heal it instead.',
+    'Storm Drain':    'Water moves do nothing and raise its Sp. Atk.',
+    'Lightning Rod':  'Electric moves do nothing and raise its Sp. Atk.',
+    'Motor Drive':    'Electric moves do nothing and raise its Speed.',
+    'Sap Sipper':     'Grass moves do nothing and raise its Attack.',
+    'Earth Eater':    'Ground moves heal it instead.',
+    'Well-Baked Body': 'Fire moves do nothing and raise its Defence.',
+    'Dry Skin':       'Water heals it; Fire hurts it more.',
+    'Magic Guard':    'Takes no damage except from direct attacks.',
+    'Unaware':        'Ignores your stat boosts entirely.',
+    'Sturdy':         'Survives any one hit from full HP.',
+    'Rough Skin':     'Contact moves cost you a chunk of HP.',
+    'Iron Barbs':     'Contact moves cost you a chunk of HP.',
+    'Illusion':       'May be disguised as another of its team.',
+    'Serene Grace':   'Secondary effects land twice as often.',
+    'Contrary':       'Stat drops raise it instead.',
+    'Regenerator':    'Heals a third of its HP every time it switches out.',
+    'Intimidate':     'Dropped your Attack on the way in.',
+    'Mold Breaker':   'Ignores your ability.',
+    'Teravolt':       'Ignores your ability.',
+    'Turboblaze':     'Ignores your ability.'
+  };
+  var ITEM_NOTE = {
+    'Focus Sash':     'Survives any one hit from full HP.',
+    'Choice Scarf':   'Locked into whatever move it opened with.',
+    'Choice Band':    'Locked into whatever move it opened with.',
+    'Choice Specs':   'Locked into whatever move it opened with.',
+    'Rocky Helmet':   'Contact moves cost you a sixth of your HP.',
+    'Leftovers':      'Heals a little every turn, so chip damage fades.',
+    'Black Sludge':   'Heals it every turn if Poison, hurts it otherwise.',
+    'Air Balloon':    'Ground moves miss until the balloon pops.',
+    'Assault Vest':   'Much bulkier specially, but cannot use status moves.',
+    'Eviolite':       'Far bulkier than its stats suggest.',
+    'Heavy-Duty Boots': 'Hazards do nothing to it on the way in.',
+    'Weakness Policy': 'A super-effective hit doubles its attack stats.',
+    'Covert Cloak':   'Immune to secondary effects such as flinches.',
+    'Clear Amulet':   'Its stats cannot be lowered.',
+    'Safety Goggles': 'Immune to powder moves and weather chip.',
+    "King's Rock":    'Its attacks can flinch you.',
+    'Life Orb':       'Hits harder, and loses HP doing it.',
+    'Loaded Dice':    'Multi-hit moves land four or five times, never two.'
+  };
+
+  /* The single most decision-relevant fact, in this order. An immunity beats a
+     bulk note because it changes which move you pick rather than how hard it
+     lands; a disguise beats everything, since it means the card may be about
+     the wrong Pokemon entirely. */
+  var NOTE_RANK = ['Illusion', 'Good as Gold', 'Magic Bounce', 'Levitate', 'Focus Sash',
+    'Sturdy', 'Choice Scarf', 'Choice Band', 'Choice Specs', 'Rocky Helmet',
+    'Air Balloon', 'Unaware', 'Magic Guard', 'Heavy-Duty Boots', 'Assault Vest'];
+
+  function keyNote(side) {
+    if (!side) return null;
+    var cands = [];
+    (side.items || []).forEach(function (r) {
+      if (r && ITEM_NOTE[r.name]) cands.push({ r: r, text: ITEM_NOTE[r.name] });
+    });
+    (side.abilities || []).forEach(function (r) {
+      if (r && ABILITY_NOTE[r.name]) cands.push({ r: r, text: ABILITY_NOTE[r.name] });
+    });
+    if (!cands.length) return null;
+    /* CERTAIN, not `revealed`. A species with one possible ability is a
+       certainty at prob 1 even though nothing observed it -- Gholdengo can
+       only have Good as Gold. Comparing the flag instead put a revealed
+       Choice Scarf above a certain status immunity, which is the less useful
+       of the two: a lock changes what it does, an immunity changes what YOU
+       can do. */
+    var certain = function (r) { return !!r.revealed || (r.prob || 0) >= 0.995; };
+    /* Worth saying at all: certain, or likely enough to plan around. Sorting
+       on certainty ALONE put a revealed Life Orb above a 50% Illusion, and
+       "this card may be about the wrong Pokemon" outranks "hits harder". But
+       importance alone would raise a 3% guess over a revealed fact, so the
+       threshold sits between: above it, importance decides; below it, nothing
+       outranks something known. */
+    var strong = function (r) { return certain(r) || (r.prob || 0) >= 0.25; };
+    cands.sort(function (a, b) {
+      var ra = NOTE_RANK.indexOf(a.r.name), rb = NOTE_RANK.indexOf(b.r.name);
+      if (ra < 0) ra = 99;
+      if (rb < 0) rb = 99;
+      if (strong(a.r) !== strong(b.r)) return strong(b.r) ? 1 : -1;
+      return ra - rb || (b.r.prob || 0) - (a.r.prob || 0);
+    });
+    var top = cands[0];
+    // Said as the conditional it is when the fact is not certain.
+    if (certain(top.r)) return top.text;
+    return 'If it has ' + top.r.name + ' (' + Math.round((top.r.prob || 0) * 100) +
+      '%): ' + top.text.charAt(0).toLowerCase() + top.text.slice(1);
   }
 
   function typeIcon(t) {
@@ -1350,6 +1450,12 @@
         cell.appendChild(h('span', 'rs-cmp-k2', word));
         if (!r) { cell.appendChild(h('span', 'rs-cmp-v rs-cmp-none', '\u2014')); return cell; }
         var v = h('span', 'rs-cmp-v', r.name);
+        // The meaning hangs off the NAME, which is the thing you point at.
+        if (r.info && r.info.short) {
+          v.title = r.name + ' \u2014 ' + r.info.short;
+          v.classList.add('rs-cmp-v-d');
+          v.tabIndex = 0;
+        }
         cell.appendChild(v);
         if (!r.revealed && typeof r.prob === 'number' && r.prob < 1) {
           cell.appendChild(h('span', 'rs-cmp-fact-p', Math.round(r.prob * 100) + '%'));
@@ -1360,20 +1466,12 @@
       kit.appendChild(slot('Ability', (side.abilities || [])[0]));
       box.appendChild(kit);
 
-      /* The consequences, run together. "Holder's Speed is 1.5x, but it can
-         only select the first move it executes." becomes the clause that
-         changes a decision; the rest is dex prose the reader already knows. */
-      var notes = [];
-      [(side.items || [])[0], (side.abilities || [])[0]].forEach(function (r) {
-        if (r && r.info && r.info.short) notes.push(clause(r.info.short));
-      });
-      if (notes.length) {
-        var line = h('div', 'rs-cmp-why', notes.join(' '));
-        line.title = [(side.items || [])[0], (side.abilities || [])[0]]
-          .filter(function (r) { return r && r.info && r.info.short; })
-          .map(function (r) { return r.name + ': ' + r.info.short; }).join('\n');
-        box.appendChild(line);
-      }
+      /* ONE derived line, not the dex text -- that is on the names above now.
+         This is the consequence you would otherwise have to work out: that
+         Sleep Powder will not land, that it survives one hit from full, that
+         it is locked into whatever it opened with. */
+      var note = keyNote(side);
+      if (note) box.appendChild(h('div', 'rs-cmp-why', note));
 
       // Anything beyond the most likely item and ability still deserves a
       // mention, because a 46/31/23 spread is not a single answer.

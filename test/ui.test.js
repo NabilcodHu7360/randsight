@@ -556,6 +556,49 @@ const server = http.createServer((req, res) => {
         over.forfeitWonText + '" / "' + over.forfeitLostText + '"');
     }
 
+    /* The one derived line under the kit. It is a ranking with judgment in
+       it, so the judgment is what gets asserted -- not the wording. */
+    {
+      await page3.evaluate(() => window.RSUI.render(window.__goodView));
+      await page3.waitForTimeout(250);
+      const notes = await page3.evaluate(() => {
+        const out = {};
+        const run = (name, items, abilities) => {
+          const v = JSON.parse(JSON.stringify(window.__goodView));
+          v.compare.theirs.items = items;
+          v.compare.theirs.abilities = abilities;
+          window.RSUI.render(v);
+          const w = [...document.querySelectorAll('.rs-cmp-why')];
+          out[name] = w.length ? w[w.length - 1].textContent : '';
+        };
+        // prob 1 but revealed:false -- a species with ONE possible ability is
+        // certain even though nothing observed it.
+        run('certainAbility', [{ name: 'Choice Scarf', prob: 1, revealed: true }],
+          [{ name: 'Good as Gold', prob: 1, revealed: false }]);
+        run('illusion', [{ name: 'Life Orb', prob: 1, revealed: true }],
+          [{ name: 'Illusion', prob: 0.5 }, { name: 'Technician', prob: 0.5 }]);
+        run('longShot', [{ name: 'Choice Scarf', prob: 1, revealed: true }],
+          [{ name: 'Good as Gold', prob: 0.03 }, { name: 'Levitate', prob: 0.97 }]);
+        run('nothing', [{ name: 'Mystic Water', prob: 1, revealed: true }],
+          [{ name: 'Torrent', prob: 1 }]);
+        return out;
+      });
+
+      ok(/Status moves will not land/.test(notes.certainAbility),
+        'a certain ability outranks a revealed item, because revealed is not the ' +
+        'same as certain -- a one-ability species is certain at prob 1 -> "' +
+        notes.certainAbility + '"');
+      ok(/Illusion/.test(notes.illusion),
+        'a 50% Illusion outranks a revealed Life Orb: the card may be about the ' +
+        'wrong Pokemon -> "' + notes.illusion + '"');
+      ok(!/Good as Gold/.test(notes.longShot),
+        'but a 3% guess does not outrank something known -> "' + notes.longShot + '"');
+      ok(/\(\d+%\)/.test(notes.longShot),
+        'and an uncertain note is phrased as the conditional it is');
+      ok(notes.nothing === '',
+        'nothing notable means no line, rather than filler');
+    }
+
     await page3.close();
   }
 
