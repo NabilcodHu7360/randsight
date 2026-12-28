@@ -1017,53 +1017,105 @@
      nothing useful plotted against 255. */
   var comparedKit = false;
 
-  /* The eighteen types, as they are coloured everywhere in this game.
-     Used for the DOT on a chip, never for its text: Electric on a dark panel
-     is fine and the same yellow on the paper theme is about 1.6:1. The dot
-     carries the colour, the label keeps the panel's own foreground, and the
-     multiplier is written out -- so the chip survives a colourblind reader and
-     seven themes without a per-theme table of adjusted hues. */
-  var TYPE_HUE = {
-    Normal: '#9fa06f', Fire: '#ee8130', Water: '#6390f0', Electric: '#e8c020',
-    Grass: '#7ac74c', Ice: '#79d0cd', Fighting: '#d13c35', Poison: '#b44cb0',
-    Ground: '#d8b45a', Flying: '#a98ff3', Psychic: '#f95587', Bug: '#a6b91a',
-    Rock: '#b6a136', Ghost: '#8268a8', Dragon: '#7a46fc', Dark: '#8a6e59',
-    Steel: '#9fa0bb', Fairy: '#d685ad'
+  /* Eighteen original glyphs, drawn in currentColor.
+     Not the game's own type symbols -- those are somebody else's artwork --
+     and not coloured discs either: a type colour has to carry 4.5:1 against
+     seven different panel grounds, which Electric and Ice do not. A
+     monochrome mark inherits the panel's foreground, so it is legible
+     everywhere by construction, prints, and survives a colourblind reader.
+     The name is still written beside it; the glyph is recognition, not a
+     replacement for reading. */
+  var TYPE_ICON = {
+    Normal:   'M3 8h10',
+    Fire:     'M8 2c3 3 1 4 3 6a3 3 0 1 1-6 0c0-2 3-3 3-6z',
+    Water:    'M8 2c3 4 4 5 4 7a4 4 0 1 1-8 0c0-2 1-3 4-7z',
+    Electric: 'M9 2 4 9h3l-1 5 6-7H9l1-5z',
+    Grass:    'M13 3c0 6-4 9-9 10 0-6 4-9 9-10zM4 13c2-3 4-4 6-5',
+    Ice:      'M8 2v12M3 5l10 6M13 5 3 11',
+    Fighting: 'M4 6h6a2 2 0 0 1 2 2v3H4zM5 6V4h4v2',
+    Poison:   'M8 3a4 4 0 0 0-4 4c0 3 4 6 4 6s4-3 4-6a4 4 0 0 0-4-4zM6.5 7h3',
+    Ground:   'M2 6h12M3 9h10M5 12h6',
+    Flying:   'M2 7c3-2 6-2 7 1 1-3 4-3 5-1M4 10c2 1 4 1 5 0',
+    Psychic:  'M8 4a4 3 0 1 0 0 6 4 3 0 1 0 0-6zM8 6a1.4 1.4 0 1 0 0 2 1.4 1.4 0 1 0 0-2z',
+    Bug:      'M8 5a3 3 0 1 0 0 7 3 3 0 1 0 0-7zM6 4 5 2M10 4l1-2M4 8H2M12 8h2',
+    Rock:     'M3 11 6 4h5l2 7z',
+    Ghost:    'M4 12V8a4 4 0 0 1 8 0v4l-1.3-1.2L9.3 12 8 10.8 6.7 12 5.3 10.8z',
+    Dragon:   'M2 9 8 3l6 6-3 1 1 3-4-3-4 3 1-3z',
+    Dark:     'M11 3a5 5 0 1 0 1 9 4 4 0 0 1-1-9z',
+    Steel:    'M8 2.5 13 5.5v5L8 13.5 3 10.5v-5z',
+    Fairy:    'M8 2.5 9.4 6.6 13.5 8 9.4 9.4 8 13.5 6.6 9.4 2.5 8l4.1-1.4z'
   };
+  // The few that are open strokes rather than closed shapes.
+  var TYPE_STROKE = { Normal: 1, Ice: 1, Ground: 1, Flying: 1, Grass: 1, Bug: 1 };
 
-  function xLabel(x) {
-    if (x === 0) return '\u00d70';
-    if (x === 0.25) return '\u00bc';
-    if (x === 0.5) return '\u00bd';
-    return '\u00d7' + x;
+  /* The first sentence, which in dex text is the clause that matters. The
+     rest is usually a restatement or an edge case, and it is still on hover. */
+  function clause(text) {
+    var t = String(text || '').trim();
+    var stop = t.indexOf('. ');
+    if (stop > 0 && stop < t.length - 2) t = t.slice(0, stop + 1);
+    return t;
+  }
+
+  function typeIcon(t) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('class', 'rs-eff-i');
+    svg.setAttribute('aria-hidden', 'true');
+    var pth = document.createElementNS(ns, 'path');
+    pth.setAttribute('d', TYPE_ICON[t] || TYPE_ICON.Normal);
+    if (TYPE_STROKE[t] || !TYPE_ICON[t]) {
+      pth.setAttribute('fill', 'none');
+      pth.setAttribute('stroke', 'currentColor');
+      pth.setAttribute('stroke-width', '1.5');
+      pth.setAttribute('stroke-linecap', 'round');
+      pth.setAttribute('stroke-linejoin', 'round');
+    } else {
+      pth.setAttribute('fill', 'currentColor');
+    }
+    svg.appendChild(pth);
+    return svg;
+  }
+
+  /* The multiplier AND what it means. "x2" alone assumes the reader converts
+     it; "x2 super effective" does not. */
+  function xWord(x) {
+    if (x === 0) return { sym: '\u00d70', word: 'no effect' };
+    if (x === 4) return { sym: '\u00d74', word: 'doubly effective' };
+    if (x === 2) return { sym: '\u00d72', word: 'super effective' };
+    if (x === 0.5) return { sym: '\u00bd', word: 'resisted' };
+    if (x === 0.25) return { sym: '\u00bc', word: 'barely scratches' };
+    return { sym: '\u00d7' + x, word: '' };
   }
 
   function typeChip(t, x, kind) {
     var chip = h('span', 'rs-eff-chip rs-eff-' + kind);
-    var dot = h('i', 'rs-eff-dot');
-    dot.style.background = TYPE_HUE[t] || 'currentColor';
-    dot.setAttribute('aria-hidden', 'true');
-    chip.appendChild(dot);
+    chip.appendChild(typeIcon(t));
     chip.appendChild(h('span', 'rs-eff-t', t));
-    chip.appendChild(h('span', 'rs-eff-x', xLabel(x)));
+    var w = xWord(x);
+    chip.appendChild(h('span', 'rs-eff-x', w.sym));
+    chip.title = t + ' \u2014 ' + w.sym + (w.word ? ', ' + w.word : '');
+    chip.setAttribute('aria-label', chip.title);
     return chip;
   }
 
-  /* One line a side. Weaknesses first and capped: the four that hurt most is
-     a decision, the full list of sixteen is a table. */
-  function effRow(label, prof) {
-    if (!prof) return null;
+  /* Exactly three lines, each answering one question:
+       what works on them, what hurts you, what does not work on them.
+     Three chips a line, not four: four wraps at the default width and turns
+     three labelled rows into five visual ones, which was the whole complaint.
+     Three that matter is a decision; the full sixteen is a table, and a table
+     is what this deliberately is not. */
+  function effRow(label, note, entries, kind) {
+    if (!entries || !entries.length) return null;
     var row = h('div', 'rs-eff-row');
-    row.appendChild(h('span', 'rs-eff-who', label));
+    var who = h('span', 'rs-eff-who', label);
+    if (note) who.title = note;
+    row.appendChild(who);
     var box = h('span', 'rs-eff-box');
-    var any = false;
-    (prof.weak || []).slice(0, 4).forEach(function (w) {
-      box.appendChild(typeChip(w.type, w.x, 'weak')); any = true;
+    entries.slice(0, 3).forEach(function (e) {
+      box.appendChild(typeChip(e.type, e.x, kind));
     });
-    (prof.immune || []).forEach(function (m) {
-      box.appendChild(typeChip(m.type, 0, 'immune')); any = true;
-    });
-    if (!any) box.appendChild(h('span', 'rs-eff-none', 'no weaknesses'));
     row.appendChild(box);
     return row;
   }
@@ -1072,11 +1124,20 @@
     var e = c && c.effect;
     if (!e || (!e.mine && !e.theirs)) return null;
     var wrap = h('div', 'rs-eff');
-    wrap.setAttribute('aria-label', 'Type weaknesses');
-    var a = effRow('Hit them with', e.theirs);
-    var b = effRow('Watch out for', e.mine);
-    if (a) wrap.appendChild(a);
-    if (b) wrap.appendChild(b);
+    wrap.setAttribute('aria-label', 'Type effectiveness');
+    var t = e.theirs, m = e.mine;
+
+    var rows = [
+      effRow('Hit them with', 'Types that are super effective against their active',
+        t && t.weak, 'weak'),
+      effRow('Watch out for', 'Types that are super effective against yours',
+        m && m.weak, 'weak'),
+      // Immunities first: a move that does nothing is a worse mistake than one
+      // that does half.
+      effRow('Will not work', 'Types their active resists or is immune to',
+        t ? (t.immune || []).concat(t.resist || []) : null, 'dud')
+    ];
+    rows.forEach(function (r) { if (r) wrap.appendChild(r); });
     return wrap.children.length ? wrap : null;
   }
 
@@ -1249,7 +1310,15 @@
     var tot = h('div', 'rs-cmp-row rs-cmp-total');
     tot.appendChild(h('span', 'rs-cmp-n' + (!solo && mt > tt2 ? ' rs-cmp-win' : ''), String(mt)));
     tot.appendChild(h('span', 'rs-cmp-bar rs-cmp-l'));
-    tot.appendChild(h('span', 'rs-cmp-k', 'Total'));
+    var totK = h('span', 'rs-cmp-k', 'Total');
+    // Said, rather than left as a number whose purpose the reader has to
+    // guess. It is a rough measure of overall bulk-and-power, not a ranking:
+    // 1274 against 1284 is not a reason to stay in.
+    totK.title = 'The six stats added up. A rough measure of how much Pokemon ' +
+      'you are each holding \u2014 useful at a glance, but a close total means ' +
+      'very little on its own, since where the points sit matters more than how ' +
+      'many there are.';
+    tot.appendChild(totK);
     tot.appendChild(h('span', 'rs-cmp-bar rs-cmp-r'));
     tot.appendChild(h('span', 'rs-cmp-n' + (!solo && tt2 > mt ? ' rs-cmp-win' : ''),
       solo ? '' : String(tt2)));
@@ -1266,34 +1335,55 @@
     [['Yours', c.mine], ['Theirs', solo ? null : c.theirs]].forEach(function (pair) {
       if (!pair[1]) return;
       var side = pair[1];
-      var rows = (side.items || []).concat(side.abilities || [])
+      var has = (side.items || []).concat(side.abilities || [])
         .filter(function (r) { return r && r.name; });
-      if (!rows.length) return;
+      if (!has.length) return;
       var box = h('div', 'rs-cmp-kit' + (pair[0] === 'Theirs' ? ' rs-cmp-kit-them' : ''));
       box.appendChild(h('div', 'rs-cmp-kit-t', pair[0]));
-      /* Names and probabilities on the line, the prose on hover.
-         Four descriptions at full length were the single biggest block on this
-         tab -- about 150px before the bench table, which is the part you came
-         for. The text is one gesture away and still in the DOM for a screen
-         reader, rather than permanently occupying the view. */
-      rows.forEach(function (r) {
-        var line = h('div', 'rs-cmp-fact');
-        var nm = h('span', 'rs-cmp-fact-n', r.name);
-        line.appendChild(nm);
+      /* Two labelled slots on one line, then ONE sentence of consequence
+         underneath. Four descriptions at full length were the largest block
+         on this tab -- about 150px standing between you and the bench table
+         you came for -- and most of each one was restating the name. */
+      var kit = h('div', 'rs-cmp-kv');
+      function slot(word, r) {
+        var cell = h('span', 'rs-cmp-slot');
+        cell.appendChild(h('span', 'rs-cmp-k2', word));
+        if (!r) { cell.appendChild(h('span', 'rs-cmp-v rs-cmp-none', '\u2014')); return cell; }
+        var v = h('span', 'rs-cmp-v', r.name);
+        cell.appendChild(v);
         if (!r.revealed && typeof r.prob === 'number' && r.prob < 1) {
-          line.appendChild(h('span', 'rs-cmp-fact-p', Math.round(r.prob * 100) + '%'));
+          cell.appendChild(h('span', 'rs-cmp-fact-p', Math.round(r.prob * 100) + '%'));
         }
-        if (r.info && r.info.short) {
-          line.classList.add('rs-cmp-has-d');
-          var d = h('span', 'rs-cmp-fact-d', r.info.short);
-          line.appendChild(d);
-          // Native tooltip as well, so it works on a keyboard and on touch
-          // where :hover never fires.
-          line.title = r.name + ' \u2014 ' + r.info.short;
-          line.tabIndex = 0;
-        }
-        box.appendChild(line);
+        return cell;
+      }
+      kit.appendChild(slot('Item', (side.items || [])[0]));
+      kit.appendChild(slot('Ability', (side.abilities || [])[0]));
+      box.appendChild(kit);
+
+      /* The consequences, run together. "Holder's Speed is 1.5x, but it can
+         only select the first move it executes." becomes the clause that
+         changes a decision; the rest is dex prose the reader already knows. */
+      var notes = [];
+      [(side.items || [])[0], (side.abilities || [])[0]].forEach(function (r) {
+        if (r && r.info && r.info.short) notes.push(clause(r.info.short));
       });
+      if (notes.length) {
+        var line = h('div', 'rs-cmp-why', notes.join(' '));
+        line.title = [(side.items || [])[0], (side.abilities || [])[0]]
+          .filter(function (r) { return r && r.info && r.info.short; })
+          .map(function (r) { return r.name + ': ' + r.info.short; }).join('\n');
+        box.appendChild(line);
+      }
+
+      // Anything beyond the most likely item and ability still deserves a
+      // mention, because a 46/31/23 spread is not a single answer.
+      var extra = (side.items || []).slice(1).concat((side.abilities || []).slice(1))
+        .filter(function (r) { return r && r.name && r.prob >= 0.15; });
+      if (extra.length) {
+        box.appendChild(h('div', 'rs-cmp-alt', 'or ' + extra.map(function (r) {
+          return r.name + ' ' + Math.round(r.prob * 100) + '%';
+        }).join(', ')));
+      }
       wrap.appendChild(box);
       if (pair[0] === 'Theirs') comparedKit = true;
     });

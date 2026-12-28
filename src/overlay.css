@@ -1337,7 +1337,7 @@ button.rs-rost:hover { background: var(--rs-bg-3); }
 .rs-eff-row { display: flex; align-items: baseline; gap: var(--rs-s2); padding: var(--rs-s1) 0; }
 .rs-eff-who {
   flex: 0 0 auto;
-  width: 84px;
+  width: 88px;
   font-size: var(--rs-t-sub);
   color: var(--rs-fg-faint);
 }
@@ -1353,26 +1353,47 @@ button.rs-rost:hover { background: var(--rs-bg-3); }
   line-height: 1.5;
   white-space: nowrap;
 }
-.rs-eff-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; }
+.rs-eff-i { width: 13px; height: 13px; flex: 0 0 auto; color: var(--rs-fg-dim); }
 .rs-eff-t { color: var(--rs-fg); }
 .rs-eff-x { color: var(--rs-fg-dim); font-variant-numeric: tabular-nums; }
 /* A weakness is the actionable one, so it gets the weight. An immunity is a
    dead end and is demoted rather than coloured alarmingly. */
 .rs-eff-weak { border-color: var(--rs-edge); }
 .rs-eff-weak .rs-eff-x { font-weight: 650; color: var(--rs-fg); }
-.rs-eff-immune .rs-eff-t,
-.rs-eff-immune .rs-eff-x { color: var(--rs-fg-dim); }
-.rs-eff-immune { border-style: dashed; }
+/* What will not work is a dead end, so it is demoted rather than marked. */
+.rs-eff-dud { border-style: dashed; }
+.rs-eff-dud .rs-eff-t, .rs-eff-dud .rs-eff-x { color: var(--rs-fg-dim); }
+.rs-eff-dud .rs-eff-i { color: var(--rs-fg-faint); }
 .rs-eff-none { font-size: var(--rs-t-sub); color: var(--rs-fg-dim); }
 
-/* The kit: prose on hover, not permanently in the view. */
-.rs-cmp-has-d .rs-cmp-fact-d {
-  display: none;
+/* The kit: two labelled slots on a line, then one sentence of consequence.
+   Most of a dex description restates the name; the clause that changes a
+   decision is the first sentence, and the whole text is still on hover. */
+.rs-cmp-kv { display: flex; flex-wrap: wrap; gap: var(--rs-s2) var(--rs-s5); }
+.rs-cmp-slot { display: inline-flex; align-items: baseline; gap: var(--rs-s2); min-width: 0; }
+.rs-cmp-k2 {
+  font-size: var(--rs-t-sub);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--rs-fg-faint);
 }
-.rs-cmp-has-d:hover .rs-cmp-fact-d,
-.rs-cmp-has-d:focus-visible .rs-cmp-fact-d { display: block; }
-.rs-cmp-has-d .rs-cmp-fact-n { border-bottom: 1px dotted var(--rs-fg-faint); }
-.rs-cmp-has-d:focus-visible { outline: 2px solid var(--rs-focus); outline-offset: 2px; border-radius: var(--rs-r-sm); }
+.rs-cmp-v { font-weight: 650; }
+.rs-cmp-none { font-weight: 400; color: var(--rs-fg-dim); }
+/* ONE line. The full text is on hover and in the title, so nothing is lost;
+   what is gained is that the kit stops pushing the bench table off screen. */
+.rs-cmp-why {
+  padding-top: var(--rs-s1);
+  font-size: var(--rs-t-sub);
+  line-height: 1.45;
+  color: var(--rs-fg-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rs-cmp-why:hover { white-space: normal; }
+/* Each row holds its chips on one line: three labelled rows, three lines. */
+.rs-eff-box { flex-wrap: nowrap; overflow: hidden; }
+.rs-cmp-alt { padding-top: var(--rs-s1); font-size: var(--rs-t-sub); color: var(--rs-fg-faint); }
 
 /* ---------------- after the battle ----------------
    The match that just ended, then the ones before it. Under the result, not
