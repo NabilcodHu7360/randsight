@@ -507,32 +507,53 @@ const server = http.createServer((req, res) => {
        claiming the team was unknown when the whole team was known. */
     {
       const over = await page3.evaluate(() => {
+        // Every flag reset each time: Object.assign over a base that still
+        // carries the previous case's `won` is how a "loss" quietly tests a win.
+        const CLEAN = { switches: null, damage: { available: false, reason: 'x' },
+          ended: true, won: false, tied: false, forfeit: false, winner: '' };
+        const body = () => document.getElementById('rs-body');
         function show(patch, tab) {
-          const v = Object.assign(JSON.parse(JSON.stringify(window.__goodView)),
-            { switches: null, damage: { available: false, reason: 'x' } }, patch);
+          const v = Object.assign(JSON.parse(JSON.stringify(window.__goodView)), CLEAN, patch);
           if (tab) window.__harness.showTab(tab);   // re-renders live state...
           window.RSUI.render(v);                     // ...so render after it
-          return document.getElementById('rs-body').textContent.replace(/\s+/g, ' ');
+          const el = body().querySelector('.rs-result');
+          return { cls: el ? el.className : '', text: body().textContent.replace(/\s+/g, ' ') };
         }
+        const L = show({ winner: 'Alice' });
+        const LD = show({ winner: 'Alice' }, 'Damage');
+        const W = show({ winner: 'me', won: true }, 'Switch');
+        const T = show({ tied: true });
+        const U = show({});
+        const FW = show({ won: true, forfeit: true });
+        const FL = show({ winner: 'Alice', forfeit: true });
         return {
-          lost: show({ ended: true, winner: 'Alice', tied: false, won: false }),
-          lostDmg: show({ ended: true, winner: 'Alice', tied: false, won: false }, 'Damage'),
-          won: show({ ended: true, winner: 'me', tied: false, won: true }, 'Switch'),
-          tie: show({ ended: true, winner: '', tied: true, won: false }),
-          unknown: show({ ended: true, winner: '', tied: false, won: false })
+          lost: L.cls, lostText: L.text, lostDmg: LD.cls + ' ' + LD.text,
+          won: W.cls, wonText: W.text, tie: T.cls, tieText: T.text,
+          unknown: U.cls, unknownText: U.text,
+          forfeitWon: FW.cls, forfeitWonText: FW.text,
+          forfeitLost: FL.cls, forfeitLostText: FL.text
         };
       });
       /* Every one of these used to read "It was a tie": the client stores no
          winner property, so "ended and nobody named" was taken as a draw --
-         and that is also what a loss, a forfeit and a disconnect look like. */
-      ok(/You lost/.test(over.lost) && /Alice won/.test(over.lost) && !/tie/i.test(over.lost),
-        'a loss says you lost, and names the winner, instead of claiming a tie');
-      ok(/You lost/.test(over.lostDmg) && !/Waiting for/.test(over.lostDmg),
+         and that is also what a loss, a forfeit and a disconnect look like.
+
+         Checked by BUCKET, not by exact words. The sign-off is one of several
+         per outcome, picked by hashing the battle id, so asserting a sentence
+         would break every time one is reworded while testing nothing real. */
+      const bucket = t => (/rs-result-([a-zA-Z]+)/.exec(t) || [])[1] || '';
+      ok(bucket(over.lost) === 'lost' && !/tie/i.test(over.lost),
+        'a loss is marked a loss instead of claiming a tie -> ' + over.lostText);
+      ok(bucket(over.lostDmg) === 'lost' && !/Waiting for/.test(over.lostDmg),
         'and Damage says the same rather than waiting for both actives');
-      ok(/You won/.test(over.won), 'a win says you won');
-      ok(/tie/i.test(over.tie), 'a real tie is still named as a tie');
-      ok(!/tie/i.test(over.unknown) && /finished/.test(over.unknown),
-        'and an undecided result says only that the battle finished, claiming nothing');
+      ok(bucket(over.won) === 'won', 'a win is marked a win -> ' + over.wonText);
+      ok(bucket(over.tie) === 'tie' && /tie|draw|even/i.test(over.tieText),
+        'a real tie is still named as a tie -> ' + over.tieText);
+      ok(bucket(over.unknown) === 'unknown' && !/tie|draw/i.test(over.unknownText),
+        'an undecided result claims nothing -> ' + over.unknownText);
+      ok(bucket(over.forfeitWon) === 'forfeitWon' && bucket(over.forfeitLost) === 'forfeitLost',
+        'a forfeit is its own outcome on both sides -> "' +
+        over.forfeitWonText + '" / "' + over.forfeitLostText + '"');
     }
 
     await page3.close();

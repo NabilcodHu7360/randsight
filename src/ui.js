@@ -1244,15 +1244,19 @@
     if (!sw || !sw.rows || !sw.rows.length) {
       var e = h('div', 'rs-empty');
       var over = overLine(view);
-      // Between Pokemon is not the same as knowing nothing. The team is in
-      // memory either way, so the heading says what is actually happening.
-      var lull = view.lull;
-      var head = over ? over.head
-        : (lull ? (lull.side === 'mine' ? 'Choose a replacement' : 'They are switching')
-          : 'No team data yet');
-      e.appendChild(h('b', null, head));
-      e.appendChild(document.createTextNode(over ? over.body :
-        ((view.damage && view.damage.reason) || 'Your team appears once the battle starts.')));
+      if (over) {
+        e.className = 'rs-empty rs-result rs-result-' + over.bucket;
+        e.appendChild(h('b', null, over.line));
+      } else {
+        // Between Pokemon is not the same as knowing nothing. The team is in
+        // memory either way, so the heading says what is happening.
+        var lull = view.lull;
+        e.appendChild(h('b', null, lull
+          ? (lull.side === 'mine' ? 'Choose a replacement' : 'They are switching')
+          : 'No team data yet'));
+        e.appendChild(document.createTextNode(
+          (view.damage && view.damage.reason) || 'Your team appears once the battle starts.'));
+      }
       // Quieter when it is a footnote under a comparison than when it is the
       // whole screen.
       if (!over && body.querySelector('.rs-cmp')) e.className = 'rs-empty rs-empty-note';
@@ -1388,17 +1392,43 @@
      is an instruction to wait for something that is never coming. A finished
      battle gets its own words, and the heading stops claiming the team data is
      missing when the whole team is known. */
+  /* One line, and not the same line every time.
+     A fixed "You won / Nice." is wallpaper by the third battle. These are
+     picked by hashing the battle id, so a given battle always shows the same
+     sign-off -- the panel re-renders twice a second and a reshuffling message
+     would be unreadable. */
+  var SIGNOFF = {
+    won: ['Nice \u2014 you won.', 'Aced it.', 'Smashed it.', 'Clean win.',
+          'That is the one.', 'Took it.'],
+    // Nothing chirpy and nothing consoling. You just lost; the panel should
+    // not perform about it.
+    lost: ['Lost that one.', 'Close run.', 'Not this time.',
+           'Next one is yours.', 'That got away.'],
+    forfeitWon: ['They forfeited \u2014 yours.', 'Forfeit. Take it.',
+                 'They bailed out.'],
+    forfeitLost: ['You forfeited.', 'Forfeited that one.'],
+    tie: ['A draw.', 'Dead even.'],
+    unknown: ['Battle over.']
+  };
+
+  function pick(list, seed) {
+    if (!list || !list.length) return '';
+    var hash = 0, str = String(seed || '');
+    for (var i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+    return list[hash % list.length];
+  }
+
   function overLine(view) {
     if (!view || !view.ended) return null;
-    if (view.tied) return { head: 'It was a tie', body: 'Neither side won.' };
-    if (view.won) return { head: 'You won', body: 'Nice.' };
-    // Named winner and it is not us. A forfeit arrives this way too, which is
-    // correct: the other side still won.
-    if (view.winner) return { head: 'You lost', body: view.winner + ' won.' };
-    // Ended, and we genuinely do not know who took it. Say that rather than
-    // picking an outcome -- claiming a tie here is what made every loss read
-    // as a draw.
-    return { head: 'Battle over', body: 'This battle has finished.' };
+    var bucket;
+    if (view.tied) bucket = 'tie';
+    else if (view.forfeit) bucket = view.won ? 'forfeitWon' : 'forfeitLost';
+    else if (view.won) bucket = 'won';
+    else if (view.winner) bucket = 'lost';
+    // Ended and we do not know who took it. Say that and claim nothing --
+    // guessing here is what made every loss read as a draw.
+    else bucket = 'unknown';
+    return { line: pick(SIGNOFF[bucket], view.resultSeed), bucket: bucket };
   }
 
   function renderDamage(view) {
@@ -1406,12 +1436,17 @@
     if (!d || !d.available) {
       var e = h('div', 'rs-empty');
       var overD = overLine(view);
-      var lullD = view.lull;
-      e.appendChild(h('b', null, overD ? overD.head
-        : (lullD ? (lullD.side === 'mine' ? 'Choose a replacement' : 'They are switching')
-          : 'No matchup yet')));
-      e.appendChild(document.createTextNode(overD ? overD.body :
-        ((d && d.reason) || 'Waiting for both active Pokemon.')));
+      if (overD) {
+        e.className = 'rs-empty rs-result rs-result-' + overD.bucket;
+        e.appendChild(h('b', null, overD.line));
+      } else {
+        var lullD = view.lull;
+        e.appendChild(h('b', null, lullD
+          ? (lullD.side === 'mine' ? 'Choose a replacement' : 'They are switching')
+          : 'No matchup yet'));
+        e.appendChild(document.createTextNode(
+          (d && d.reason) || 'Waiting for both active Pokemon.'));
+      }
       body.appendChild(e);
       return;
     }

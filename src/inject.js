@@ -372,6 +372,7 @@
           ended: !!battle.ended,
           winner: winner,
           tie: res.tie,
+          forfeit: !!res.forfeit,
           won: !!winner && !!mine && toId(winner) === toId(mine.name),
           isReplay: !!battle.isReplay,
           focused: !!focus && String(roomid) === focus,
@@ -437,7 +438,7 @@
   function room(id) {
     if (!proto.rooms[id]) {
       proto.rooms[id] = {
-        id: id, players: {}, mons: {}, turn: -1, ended: false, tie: false,
+        id: id, players: {}, mons: {}, turn: -1, ended: false, tie: false, forfeit: false,
         // Read off the wire, not guessed. Showdown sends all three at battle
         // start (sim/battle.ts: 'gametype', 'gen', 'tier'). These used to be
         // hardcoded 'singles' / 0 / '' at the payload, which meant the damage
@@ -478,14 +479,18 @@
   /** Who actually won, read from the step queue the client keeps. */
   function resultOf(battle) {
     var q = (battle && battle.stepQueue) || [];
+    var forfeited = false;
     for (var i = q.length - 1; i >= 0; i--) {
       var line = String(q[i] || '');
       if (line.indexOf('|win|') === 0) {
-        return { winner: line.slice(5).trim(), tie: false };
+        return { winner: line.slice(5).trim(), tie: false, forfeit: forfeited };
       }
-      if (line.indexOf('|tie') === 0) return { winner: '', tie: true };
+      if (line.indexOf('|tie') === 0) return { winner: '', tie: true, forfeit: false };
+      // Showdown announces a forfeit as a plain message just before the win.
+      if (/forfeited\.?$/i.test(line) || line.indexOf('|-message|') === 0 &&
+          /forfeit/i.test(line)) forfeited = true;
     }
-    return { winner: '', tie: false };
+    return { winner: '', tie: false, forfeit: false };
   }
 
   function mon(r, side, nick) {
@@ -937,6 +942,11 @@
       case 'turn':
         r = room(roomid); r.turn = parseInt(p[2], 10) || r.turn; protoDirty = true;
         return;
+      case '-message':
+        if (/forfeit/i.test(p.slice(2).join('|'))) {
+          r = room(roomid); r.forfeit = true; protoDirty = true;
+        }
+        return;
       case 'win': case 'tie':
         r = room(roomid); r.ended = true;
         r.winner = cmd === 'win' ? String(p[2] || '').trim() : '';
@@ -1039,6 +1049,7 @@
         roomid: rid, tier: r.tier || '', gen: r.gen || 0,
         gameType: r.gameType || 'singles',
         turn: r.turn, ended: r.ended, winner: r.winner || '', tie: !!r.tie,
+        forfeit: !!r.forfeit,
         won: !!r.winner && !!proto.me && toId(r.winner) === proto.me,
         isReplay: false,
         focused: rid === focusedRoomId(),

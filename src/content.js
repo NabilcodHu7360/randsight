@@ -973,6 +973,10 @@
       // wrong three ways: a loss, a forfeit and a disconnect all look like that.
       tied: !!room.tie,
       won: !!room.won,
+      forfeit: !!room.forfeit,
+      // A stable seed so the sign-off is picked once per battle and does not
+      // reshuffle itself on every re-render.
+      resultSeed: String(room.roomid || ''),
       mons: cards,
       damage: damage,
       speed: speedInfo,

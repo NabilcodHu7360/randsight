@@ -1311,3 +1311,10 @@ button.rs-rost:hover { background: var(--rs-bg-3); }
 /* A footnote under the comparison, not the whole screen. */
 .rs-empty-note { padding: var(--rs-s3) 0 0; text-align: left; }
 .rs-empty-note b { display: block; }
+
+/* The result. One line, and not a block of empty space around two sentences:
+   the old sign-off took 120px of a 400px panel to say four words. */
+.rs-result { padding: var(--rs-s4) 0; }
+.rs-result b { display: block; font-size: var(--rs-t-name); }
+.rs-result-won b { color: var(--rs-known); }
+.rs-result-forfeitWon b { color: var(--rs-known); }
