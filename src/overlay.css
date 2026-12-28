@@ -1382,16 +1382,20 @@ button.rs-rost:hover { background: var(--rs-bg-3); }
 .rs-cmp-v-d { border-bottom: 1px dotted var(--rs-fg-faint); cursor: help; }
 .rs-cmp-v-d:focus-visible { outline: 2px solid var(--rs-focus); outline-offset: 2px; }
 .rs-cmp-none { font-weight: 400; color: var(--rs-fg-dim); }
-/* ONE line. The full text is on hover and in the title, so nothing is lost;
-   what is gained is that the kit stops pushing the bench table off screen. */
+/* The derived line gets ROOM, and is the one thing here worth reading.
+   It was clipped to a single line when it was dex prose, most of which
+   restated the name. It is not that any more: it is the consequence, and the
+   consequence is the reason this block exists. Body size, full width, wraps
+   as far as it needs. */
 .rs-cmp-why {
-  padding-top: var(--rs-s1);
-  font-size: var(--rs-t-sub);
-  line-height: 1.45;
-  color: var(--rs-fg-dim);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  margin-top: var(--rs-s2);
+  padding: var(--rs-s2) var(--rs-s3);
+  border-left: 2px solid var(--rs-known);
+  border-radius: 0 var(--rs-r-sm) var(--rs-r-sm) 0;
+  background: color-mix(in srgb, var(--rs-known) 7%, transparent);
+  font-size: var(--rs-t-body);
+  line-height: 1.5;
+  color: var(--rs-fg);
 }
 /* Each row holds its chips on one line: three labelled rows, three lines. */
 .rs-eff-box { flex-wrap: nowrap; overflow: hidden; }

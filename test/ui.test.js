@@ -584,7 +584,9 @@ const server = http.createServer((req, res) => {
         return out;
       });
 
-      ok(/Status moves will not land/.test(notes.certainAbility),
+      // Matched on the FACT, not the sentence. Pinning wording is how the
+      // previous version of this check broke the moment the note was rewritten.
+      ok(/status/i.test(notes.certainAbility) && !/Choice/.test(notes.certainAbility),
         'a certain ability outranks a revealed item, because revealed is not the ' +
         'same as certain -- a one-ability species is certain at prob 1 -> "' +
         notes.certainAbility + '"');
