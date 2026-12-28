@@ -21,7 +21,8 @@
     "test:joint": "node test/joint.test.js",
     "test:rivals": "node test/rivals.test.js",
     "build-joint": "node scripts/build-joint.js",
-    "shots": "node scripts/shots.js"
+    "shots": "node scripts/shots.js",
+    "test:accuracy": "node test/accuracy.test.js"
   },
   "devDependencies": {
     "playwright": "^1.40.0",
