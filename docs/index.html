@@ -3,236 +3,386 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Randsight</title>
-<meta name="description" content="A Chrome extension that predicts the opposing team's sets live during a Pokémon Showdown Random Battle.">
+<title>Randsight — live set prediction for Pokémon Showdown Random Battles</title>
+<meta name="description" content="A browser overlay that reads your Pokémon Showdown Random Battle and estimates what the opponent is still carrying, with damage, switch advice, a post-battle record, and seven themes.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
-/* Same tokens as the in-extension guide — this is the same product, so it
-   should not look like a different one. */
-:root {
-  --ground:#f5f7fa; --surface:#fff; --sunken:#eceff4; --hair:#dde2ea; --edge:#b3bcc9;
-  --ink:#14181e; --dim:#4a5462; --faint:#6d7787; --signal:#1d47c9; --confirmed:#0a5c28;
-  --shadow:0 1px 2px rgba(18,24,34,.06), 0 8px 28px rgba(18,24,34,.07);
+/* Same type and palette as the extension's own dark theme and the store
+   imagery — one product, one look. */
+:root{
+  --bg:#070a0e; --surface:#121820; --sunken:#0f141b; --hair:#222a36; --edge:#3a4452;
+  --ink:#eef3fa; --dim:#a8b4c6; --faint:#78839a; --signal:#6fa8f5;
+  --confirmed:#5fdd93; --red:#ff4d57;
   --display:'Archivo','Helvetica Neue','Segoe UI',Roboto,Helvetica,Arial,sans-serif;
   --body:'IBM Plex Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
   --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --ground:#0f1218; --surface:#171b23; --sunken:#1e232c; --hair:#2a303b; --edge:#4d5665;
-    --ink:#eef1f6; --dim:#a3adbd; --faint:#8892a1; --signal:#7fb2ff; --confirmed:#5fdd93;
-    --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 34px rgba(0,0,0,.45);
-  }
-}
-*{box-sizing:border-box}
-body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--body);
-     font-size:16px;line-height:1.62;-webkit-font-smoothing:antialiased}
-.wrap{max-width:60rem;min-width:0;margin:0 auto;padding:0 28px 96px}
-
-header{padding:80px 0 40px;border-bottom:1px solid var(--hair);margin-bottom:44px}
-.eyebrow{font-family:var(--mono);font-size:11.5px;font-weight:500;letter-spacing:.13em;
-         text-transform:uppercase;color:var(--faint);margin:0 0 18px}
-h1{font-family:var(--display);font-weight:800;font-size:clamp(38px,6.4vw,64px);
-   line-height:1.02;letter-spacing:-.032em;margin:0 0 18px;text-wrap:balance;max-width:15ch}
-.stand{font-size:19px;line-height:1.55;color:var(--dim);margin:0;max-width:56ch}
-.stand strong{color:var(--ink);font-weight:600}
-
-.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:32px}
-.btn{display:inline-block;padding:9px 16px;border-radius:6px;text-decoration:none;
-     font-size:14.5px;font-weight:500;border:1px solid var(--edge);color:var(--ink)}
-.btn-1{background:var(--signal);border-color:var(--signal);color:#fff}
-.btn:hover{border-color:var(--signal)}
-.btn-1:hover{opacity:.9}
-
-h2{font-family:var(--display);font-weight:700;font-size:26px;letter-spacing:-.02em;
-   margin:56px 0 8px;text-wrap:balance}
-p{margin:0 0 16px;max-width:66ch}
-p,a{overflow-wrap:anywhere}
-.sub{color:var(--dim);font-size:15px;margin:0 0 24px;max-width:62ch}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;
+  line-height:1.62;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+/* grid + glow, from the slides */
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(120,150,200,.05) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(120,150,200,.05) 1px,transparent 1px);
+  background-size:72px 72px}
+body::after{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(1200px 820px at 18% -5%,rgba(56,110,190,.16),transparent 70%)}
+.wrap{position:relative;z-index:1;max-width:66rem;margin:0 auto;padding:0 28px 110px}
 a{color:var(--signal);text-underline-offset:2px}
-code,.tok{font-family:var(--mono);font-size:.88em;background:var(--sunken);
-          border:1px solid var(--hair);border-radius:4px;padding:1px 5px}
 
-.shots{display:grid;gap:18px;grid-template-columns:1fr}
-@media (min-width:820px){.shots{grid-template-columns:repeat(3,1fr)}}
-.shots figure{margin:0}
-.shots a{display:block}
-.shots img{display:block;width:100%;border:1px solid var(--hair);border-radius:8px;
-           box-shadow:var(--shadow);background:#0f1218}
-.shots figcaption{font-size:13px;color:var(--dim);margin-top:9px;line-height:1.45}
+/* ---- hero ---- */
+header{padding:96px 0 18px}
+.eyebrow{font-family:var(--mono);font-size:11.5px;font-weight:500;letter-spacing:.15em;
+  text-transform:uppercase;color:var(--faint);margin-bottom:20px}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(44px,7.4vw,78px);
+  line-height:1;letter-spacing:-.034em;margin-bottom:22px}
+h1 .b{color:var(--signal)}
+.stand{font-size:clamp(18px,2.2vw,22px);line-height:1.5;color:var(--dim);max-width:40ch}
+.stand strong{color:var(--ink);font-weight:600}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+.btn{display:inline-block;padding:12px 22px;border-radius:8px;text-decoration:none;
+  font-size:15px;font-weight:600;border:1px solid var(--edge);color:var(--ink);
+  transition:border-color .18s,background .18s,transform .18s}
+.btn-1{background:var(--signal);border-color:var(--signal);color:#06101f}
+.btn:hover{border-color:var(--signal);transform:translateY(-1px)}
+.btn-1:hover{filter:brightness(1.07)}
 
-.grid{display:grid;gap:16px;grid-template-columns:1fr;margin-top:8px}
-@media (min-width:760px){.grid{grid-template-columns:repeat(3,1fr)}}
-.card{background:var(--surface);border:1px solid var(--hair);border-radius:8px;padding:18px 20px}
-.card h3{font-family:var(--display);font-size:16px;margin:0 0 6px}
-.card p{font-size:14.5px;color:var(--dim);margin:0}
+/* ---- section furniture ---- */
+section{padding-top:84px}
+.tag{display:inline-block;font-family:var(--mono);font-size:11px;font-weight:500;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:14px}
+.tag .new{color:var(--bg);background:var(--signal);border-radius:4px;padding:2px 7px;
+  margin-left:8px;letter-spacing:.08em}
+h2{font-family:var(--display);font-weight:800;font-size:clamp(28px,3.6vw,40px);
+  line-height:1.08;letter-spacing:-.025em;margin-bottom:16px}
+h2 .b{color:var(--signal)}
+.lead{color:var(--dim);font-size:18px;max-width:52ch}
+.kicker{text-align:center;max-width:60ch;margin:0 auto}
+.kicker h2{margin-bottom:10px}
 
-.num{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--confirmed);font-weight:500}
-
-.steps{list-style:none;margin:0;padding:0;counter-reset:s;max-width:60ch}
-.steps li{counter-increment:s;position:relative;padding:0 0 14px 40px;border-left:1px solid var(--hair);margin-left:11px}
-.steps li:last-child{border-left-color:transparent;padding-bottom:0}
-.steps li::before{content:counter(s);position:absolute;left:-11px;top:0;width:22px;height:22px;
-  display:grid;place-items:center;background:var(--surface);border:1px solid var(--edge);
-  border-radius:50%;font-family:var(--mono);font-size:11px;font-weight:500;color:var(--dim)}
-
-footer{border-top:1px solid var(--hair);margin-top:72px;padding-top:24px;
-       color:var(--faint);font-size:13.5px}
-.footer-links{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:0 0 16px}
-.footer-links a{display:inline-flex;align-items:center;min-height:44px;color:var(--dim);
-                font-weight:500;text-decoration-thickness:1px}
-.credits{max-width:70ch;margin:0}
-@media (max-width:520px){
-  .wrap{padding:0 20px 64px}
-  header{padding:56px 0 32px;margin-bottom:34px}
-  .cta{display:grid;grid-template-columns:1fr 1fr}
-  .cta .btn{text-align:center}
-  .cta .btn-1{grid-column:1/-1}
-  footer{margin-top:56px}
-  .footer-links{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
+/* ---- annotated feature ---- */
+.feat{display:grid;gap:40px;align-items:center;grid-template-columns:1fr;position:relative}
+@media(min-width:900px){
+  .feat{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px}
+  .feat.rev .media{order:2}
 }
-:focus-visible{outline:2px solid var(--signal);outline-offset:3px;border-radius:3px}
+.media{position:relative}
+.frame{position:relative;border:1px solid var(--hair);border-radius:12px;overflow:hidden;
+  background:#0b0f15;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.frame img{display:block;width:100%}
+/* edge anchor dots the leader lines point at */
+.dot{position:absolute;width:11px;height:11px;border-radius:50%;
+  border:2px solid var(--red);background:rgba(255,77,87,.18);
+  transform:translate(-50%,-50%);opacity:0;transition:opacity .4s}
+.in .dot{opacity:1}
+.copy .lead{margin-bottom:22px}
+.cues{list-style:none;display:grid;gap:14px}
+.cue{display:flex;gap:12px;align-items:flex-start;font-size:15.5px;color:var(--dim)}
+.cue b{flex:none;width:23px;height:23px;border-radius:50%;border:1.5px solid var(--red);
+  color:var(--red);font-family:var(--mono);font-size:12px;font-weight:500;
+  display:grid;place-items:center;margin-top:1px}
+.cue strong{color:var(--ink);font-weight:600}
+/* leader overlay */
+.leaders{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:visible}
+.leaders path{fill:none;stroke:var(--red);stroke-width:1.6;
+  stroke-dasharray:var(--len);stroke-dashoffset:var(--len);opacity:.9}
+.in .leaders path{animation:draw .7s ease forwards}
+.leaders .head{fill:var(--red);opacity:0}
+.in .leaders .head{animation:pop .3s ease .55s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{to{opacity:.95}}
+
+/* ---- new-features band ---- */
+.band{margin-top:92px;border:1px solid var(--hair);border-radius:16px;
+  background:linear-gradient(180deg,rgba(111,168,245,.06),rgba(111,168,245,0));
+  padding:40px clamp(22px,4vw,48px) 44px}
+.duo{display:grid;gap:40px;grid-template-columns:1fr;margin-top:28px}
+@media(min-width:860px){.duo{grid-template-columns:1fr 1fr;gap:48px}}
+.duo .frame{box-shadow:0 18px 44px rgba(0,0,0,.45)}
+.duo h3{font-family:var(--display);font-weight:700;font-size:21px;margin:18px 0 8px;letter-spacing:-.01em}
+.duo p{color:var(--dim);font-size:15.5px;max-width:42ch}
+.themes{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:520px){.themes{grid-template-columns:repeat(4,1fr)}}
+.sw{text-align:center}
+.sw img{display:block;width:100%;border-radius:8px;border:1px solid var(--hair)}
+.sw span{display:block;font-family:var(--display);font-weight:700;font-size:13.5px;
+  margin-top:7px;color:#d6deea}
+
+/* ---- how to use ---- */
+.steps{list-style:none;counter-reset:s;max-width:62ch;margin-top:8px}
+.steps li{counter-increment:s;position:relative;padding:0 0 18px 44px;
+  border-left:1px solid var(--hair);margin-left:12px}
+.steps li:last-child{border-left-color:transparent;padding-bottom:0}
+.steps li::before{content:counter(s);position:absolute;left:-12px;top:-2px;width:24px;height:24px;
+  display:grid;place-items:center;background:var(--surface);border:1px solid var(--edge);
+  border-radius:50%;font-family:var(--mono);font-size:11px;color:var(--signal)}
+.steps b{color:var(--ink)}
+.steps .s-sub{color:var(--faint);font-size:14px}
+
+/* ---- accuracy ---- */
+.stats{display:grid;gap:22px;grid-template-columns:1fr;margin-top:26px}
+@media(min-width:720px){.stats{grid-template-columns:repeat(3,1fr)}}
+.stat{border-left:2px solid rgba(111,168,245,.5);padding:4px 0 4px 22px}
+.stat .n{font-family:var(--display);font-weight:800;font-size:54px;line-height:1;
+  letter-spacing:-.02em}
+.stat .of{display:block;color:var(--signal);font-size:15px;font-weight:500;margin-top:7px}
+.stat .t{color:var(--dim);font-size:15px;margin-top:12px;max-width:30ch}
+.foot-note{color:var(--faint);font-size:14.5px;margin-top:26px;max-width:72ch}
+
+/* ---- data notice ---- */
+.notice{border:1px solid var(--hair);border-radius:14px;background:var(--sunken);
+  padding:28px clamp(20px,3vw,34px);margin-top:26px}
+.notice ul{list-style:none;display:grid;gap:12px}
+.notice li{display:flex;gap:12px;color:var(--dim);font-size:15.5px}
+.notice li .ic{flex:none;color:var(--confirmed);font-weight:700}
+.notice strong{color:var(--ink);font-weight:600}
+
+footer{margin-top:96px;padding-top:26px;border-top:1px solid var(--hair);
+  color:var(--faint);font-size:13.5px;max-width:74ch}
+
+/* ---- reveal animation ---- */
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .reveal{opacity:1;transform:none;transition:none}
+  .in .leaders path{animation:none;stroke-dashoffset:0}
+  .in .leaders .head{animation:none;opacity:.95}
+}
+:focus-visible{outline:2px solid var(--signal);outline-offset:3px;border-radius:4px}
 </style>
 </head>
 <body>
 <div class="wrap">
 
   <header>
-    <p class="eyebrow">Chrome extension · Pokémon Showdown</p>
-    <h1>Randsight</h1>
-    <p class="stand">Keeps a running estimate of what the opposing team is holding, and
-      tightens it every time they reveal a move, an item or a Tera type.
-      <strong>Not a set list — a posterior.</strong></p>
-    <div class="cta">
-      <a class="btn btn-1" href="https://github.com/NabilcodHu7360/randsight/releases/latest">Download</a>
-      <a class="btn" href="https://github.com/NabilcodHu7360/randsight">Source</a>
-      <a class="btn" href="privacy.html">Privacy</a>
+    <p class="eyebrow reveal">Chrome extension · Pokémon Showdown</p>
+    <h1 class="reveal">Rand<span class="b">sight</span></h1>
+    <p class="stand reveal">A quiet overlay that reads your Random Battle and keeps a live estimate
+      of what the opponent is still holding. <strong>Not a set list — a read on the game in front of you.</strong></p>
+    <div class="cta reveal">
+      <!-- Replace with your Chrome Web Store listing URL once it is published. -->
+      <a class="btn btn-1" href="https://chromewebstore.google.com/">Add to Chrome</a>
+      <a class="btn" href="#how">How it works</a>
     </div>
   </header>
 
-  <div class="shots">
-    <figure>
-      <a href="site/sets.png"><img src="site/sets.png" alt="The Sets tab: two opposing Pokémon cards showing role, per-move probabilities, item and Tera distributions."></a>
-      <figcaption>Every opposing Pokémon, with what's still uncertain about it.</figcaption>
-    </figure>
-    <figure>
-      <a href="site/compare.png"><img src="site/compare.png" alt="The Switch tab's comparison: six mirrored stat bars, both type lines, item and ability for each side, and three effectiveness rows."></a>
-      <figcaption>The active matchup side by side, down to what their item does to you.</figcaption>
-    </figure>
-    <figure>
-      <a href="site/damage.png"><img src="site/damage.png" alt="The Damage tab: a speed verdict, and damage in both directions with KO counts."></a>
-      <figcaption>Both directions of the matchup, and who moves first.</figcaption>
-    </figure>
-    <figure>
-      <a href="site/switch.png"><img src="site/switch.png" alt="The Switch tab's ranking: each team member with the worst hit it would take and whether it survives."></a>
-      <figcaption>Who to bring in, ranked by what survives.</figcaption>
-    </figure>
-    <figure>
-      <a href="site/history.png"><img src="site/history.png" alt="The panel after a battle: result, opponent, turns, rating change, replay link, and earlier battles."></a>
-      <figcaption>After the game: the result, your rating, and the replay.</figcaption>
-    </figure>
-  </div>
-
-  <h2>Why a model and not a lookup</h2>
-  <p class="sub">Random Battles draw a Pokémon's moves from a role, and the generator picks
-    the item <em>from</em> the moves it chose. What you have already seen genuinely changes
-    what is still possible.</p>
-
-  <p>The published data only gives marginals — how often each move appears — which cannot
-    answer a conditional question. Randsight samples the joint distribution from
-    Showdown's own team generator and ships it, so a revealed item tells it something about
-    the moveset and vice versa. Measured against the algorithm both other extensions use,
-    on 15,000 held-out Pokémon:</p>
-
-  <div class="grid">
-    <div class="card">
-      <h3>Guessing the last move</h3>
-      <p>Log loss <span class="num">0.147</span> against <span class="num">0.271</span>,
-        with three moves revealed.</p>
+  <!-- ============ SETS ============ -->
+  <section id="how" class="feat reveal">
+    <div class="media">
+      <div class="frame">
+        <img src="site/sets.png" alt="The Sets tab: one card per opposing Pokémon, each move with a probability, plus item, ability, Tera and Speed.">
+        <span class="dot" data-n="1" style="left:98%;top:44%"></span>
+        <span class="dot" data-n="2" style="left:98%;top:17%"></span>
+      </div>
     </div>
-    <div class="card">
-      <h3>Naming their item</h3>
-      <p><span class="num">88.0%</span> against <span class="num">84.7%</span> — and a
-        revealed item improves the move prediction, which theirs cannot use at all.</p>
+    <div class="copy">
+      <span class="tag">The Sets tab</span>
+      <h2>Every set they <span class="b">could still have</span></h2>
+      <p class="lead">It reads the battle log, throws away every set the generator can no longer produce,
+        and puts a real probability on everything you have not seen.</p>
+      <ul class="cues">
+        <li class="cue" data-n="1"><b>1</b><span>Each unseen move carries <strong>how likely it still is</strong>, not a flat average.</span></li>
+        <li class="cue" data-n="2"><b>2</b><span>A line counts the <strong>open slots left</strong>, so the odds never add up to more than the Pokémon can hold.</span></li>
+      </ul>
     </div>
-    <div class="card">
-      <h3>Numbers that add up</h3>
-      <p>With two slots left, their displayed percentages sum past two on
-        <span class="num">23%</span> of Pokémon. Ours: <span class="num">0</span>.</p>
+    <svg class="leaders"></svg>
+  </section>
+
+  <!-- ============ DAMAGE ============ -->
+  <section class="feat rev reveal">
+    <div class="media">
+      <div class="frame">
+        <img src="site/damage.png" alt="The Damage tab: who moves first, the threats they can land, and what you do back, in both directions.">
+        <span class="dot" data-n="1" style="left:2%;top:15%"></span>
+        <span class="dot" data-n="2" style="left:2%;top:40%"></span>
+      </div>
     </div>
-  </div>
-
-  <h2>How accurate the damage numbers are</h2>
-  <p class="sub">Checked against Showdown's own engine rather than against the calculator
-    Randsight uses — agreeing with the thing you are built on proves nothing.</p>
-
-  <p>Every case is a real species with a real item, ability and stat stages on both sides,
-    run through the simulator, and the number the panel shows is compared with what
-    <code>battle.actions.getDamage</code> actually returns. Over 581 scored cases, 562 of
-    them with stat stages:</p>
-
-  <div class="grid">
-    <div class="card">
-      <h3>Inside the range</h3>
-      <p>The engine's damage falls inside the predicted range <span class="num">96.2%</span>
-        of the time.</p>
+    <div class="copy">
+      <span class="tag">The Damage tab</span>
+      <h2>The roll, and what it <span class="b">means</span></h2>
+      <p class="lead">Real numbers from Smogon's own calculator, weighted across every item and ability
+        they might still be holding — so it answers the only two questions you have mid-turn.</p>
+      <ul class="cues">
+        <li class="cue" data-n="1"><b>1</b><span><strong>Who moves first</strong>, before you lock a move in.</span></li>
+        <li class="cue" data-n="2"><b>2</b><span>Their threats ranked by <strong>damage and how likely they have it</strong> — not raw power.</span></li>
+      </ul>
     </div>
-    <div class="card">
-      <h3>With stats raised or dropped</h3>
-      <p><span class="num">96.1%</span> — boosts on either end do not degrade it.</p>
+    <svg class="leaders"></svg>
+  </section>
+
+  <!-- ============ SWITCH (NEW compare) ============ -->
+  <section class="feat reveal">
+    <div class="media">
+      <div class="frame">
+        <img src="site/compare.png" alt="The Switch tab's new comparison: your active against theirs, six mirrored stats, both type lines, items and abilities, and three effectiveness lines.">
+        <span class="dot" data-n="1" style="left:98%;top:40%"></span>
+        <span class="dot" data-n="2" style="left:98%;top:70%"></span>
+        <span class="dot" data-n="3" style="left:98%;top:10%"></span>
+      </div>
     </div>
-    <div class="card">
-      <h3>Under-stated</h3>
-      <p><span class="num">1.0%</span>. This is the direction that matters: too low tells
-        you something survives when it does not.</p>
+    <div class="copy">
+      <span class="tag">The Switch tab <span class="new">Rebuilt</span></span>
+      <h2>Side by side, <span class="b">before you commit</span></h2>
+      <p class="lead">The tab now opens with the matchup laid out whole — the screen you actually
+        stare at when you are deciding whether to stay in.</p>
+      <ul class="cues">
+        <li class="cue" data-n="3"><b>1</b><span>Pick any of your six up top to <strong>compare it against their active</strong> without switching in.</span></li>
+        <li class="cue" data-n="1"><b>2</b><span><strong>Six stats mirrored</strong> down the middle, both type lines, and what their item and ability do to you.</span></li>
+        <li class="cue" data-n="2"><b>3</b><span>Three lines settle it: <strong>hit them with, watch out for, will not work</strong>.</span></li>
+      </ul>
     </div>
-  </div>
+    <svg class="leaders"></svg>
+  </section>
 
-  <p class="sub">The remainder is known and written down rather than rounded away: Sheer
-    Force, whose multiplier the direct engine call does not run but a real battle does, and
-    Fickle Beam, which randomly doubles and which the panel does not show.</p>
+  <!-- ============ NEW BAND: history + themes ============ -->
+  <section class="reveal">
+    <div class="band">
+      <div class="kicker">
+        <span class="tag">New in this version</span>
+        <h2>It keeps your <span class="b">record</span>, and wears what you <span class="b">like</span></h2>
+        <p class="lead" style="margin:0 auto">Two of the biggest additions. One is there when the game ends; the other is there the whole time.</p>
+      </div>
+      <div class="duo">
+        <div>
+          <div class="frame">
+            <img src="site/history.png" alt="The panel after a battle: the result, opponent, turn count, rating change, a replay link, and earlier battles.">
+          </div>
+          <h3>A record of every battle</h3>
+          <p>When the game ends the panel stops predicting and remembers it: who you played, how many
+            turns, what it did to your rating, a replay link, and your last fifty games. All of it on
+            your machine.</p>
+        </div>
+        <div>
+          <div class="themes">
+            <figure class="sw"><img src="site/theme-adaptive.png" alt="Adaptive theme"><span>Adaptive</span></figure>
+            <figure class="sw"><img src="site/theme-obsidian.png" alt="Obsidian theme"><span>Obsidian</span></figure>
+            <figure class="sw"><img src="site/theme-titanium.png" alt="Titanium theme"><span>Titanium</span></figure>
+            <figure class="sw"><img src="site/theme-cinder.png" alt="Cinder theme"><span>Cinder</span></figure>
+            <figure class="sw"><img src="site/theme-anodize.png" alt="Anodize theme"><span>Anodize</span></figure>
+            <figure class="sw"><img src="site/theme-acrylate.png" alt="Acrylate theme"><span>Acrylate</span></figure>
+            <figure class="sw"><img src="site/theme-vellum.png" alt="Vellum theme"><span>Vellum</span></figure>
+          </div>
+          <h3>Seven themes</h3>
+          <p>Named after the materials they look like. Adaptive follows Showdown itself, so it goes
+            dark or light with the site; the rest hold whatever you pick. The panel resizes too, and
+            stays out of the game's way.</p>
+        </div>
+      </div>
+    </div>
+  </section>
 
-  <h2>Install</h2>
-  <p class="sub">Download the latest release and load it in Chrome in about a minute.</p>
-  <ol class="steps">
-    <li>Download the zip and unzip it somewhere permanent — Chrome reads the folder off disk every launch.</li>
-    <li>Open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong>.</li>
-    <li>Click <strong>Load unpacked</strong> and pick the folder containing <code>manifest.json</code>.</li>
-    <li>Start a Random Battle. The panel appears by itself, and a guide to reading it opens on first install.</li>
-  </ol>
+  <!-- ============ HOW TO USE ============ -->
+  <section class="reveal">
+    <span class="tag">Using it</span>
+    <h2>Four things to know</h2>
+    <ol class="steps">
+      <li><b>Start a Random Battle.</b> The panel appears by itself. There is nothing to turn on.
+        <div class="s-sub">It works on both the play and replay pages.</div></li>
+      <li><b>Read the tab you need.</b> Sets for what they carry, Damage for the trade, Switch for who to bring in.
+        <div class="s-sub">Hover almost anything — a move, an item, an ability — for what it does.</div></li>
+      <li><b>Drag, resize, or retheme it.</b> Move it anywhere, widen it, and cycle the seven themes from the half-moon button in its header.
+        <div class="s-sub">Where you put it and the theme you pick are remembered on this device.</div></li>
+      <li><b>Check the record after the game.</b> The panel turns into your battle history the moment it ends.</li>
+    </ol>
+  </section>
 
-  <h2>Your data stays yours</h2>
-  <p>No user data is sent to the developer. There is no account, advertising, analytics,
-    telemetry, or developer-operated server. Battle information is processed locally to
-    provide the panel, and <code>storage</code> remembers its settings, cached public set data,
-    and feedback preferences on your device. The public set-data and Pokémon sprite requests
-    are described in the
-    <a href="privacy.html">privacy policy</a>.</p>
+  <!-- ============ ACCURACY ============ -->
+  <section class="reveal">
+    <span class="tag">Measured, not claimed</span>
+    <h2>Sharper than the method every other <span class="b">tool uses</span></h2>
+    <div class="stats">
+      <div class="stat"><div class="n" data-to="88">0</div><span class="of">out of 100</span>
+        <div class="t">times it names the item they are holding. The method every other randbats tool uses gets 84.7.</div></div>
+      <div class="stat"><div class="n" data-to="96">0</div><span class="of">out of 100</span>
+        <div class="t">times its damage range contains what the game actually rolls, checked against Showdown's own engine.</div></div>
+      <div class="stat"><div class="n" data-to="0">0</div><span class="of">out of 100</span>
+        <div class="t">Pokémon where its probabilities add up to more than one set. Theirs do it on 23 out of 100.</div></div>
+    </div>
+    <p class="foot-note">Tested on 15,000 Pokémon it had never seen. The comparison is to the algorithm
+      the other tools use, not to those extensions as shipped.</p>
+  </section>
 
-  <h2>Found something wrong</h2>
-  <p class="sub">A short form. No account, no sign-in, and nothing is collected from the
-    panel except the version and the battle format you were in.</p>
-  <div class="cta">
-    <a class="btn btn-1" href="https://docs.google.com/forms/d/e/1FAIpQLSeyRRSYmoq2r4uKXTN0RDQuHpkNOsz7wGqHoP0di9Fu6U2o_w/viewform?usp=pp_url&amp;entry.2040223249=Bug">Report a bug</a>
-    <a class="btn" href="https://docs.google.com/forms/d/e/1FAIpQLSeyRRSYmoq2r4uKXTN0RDQuHpkNOsz7wGqHoP0di9Fu6U2o_w/viewform?usp=pp_url&amp;entry.2040223249=Feature%20request">Suggest a feature</a>
-  </div>
+  <!-- ============ DATA NOTICE ============ -->
+  <section class="reveal">
+    <span class="tag">Your data</span>
+    <h2>Nothing about your battle leaves your machine</h2>
+    <div class="notice">
+      <ul>
+        <li><span class="ic">✓</span><span>No account, no analytics, no telemetry, no ads, and <strong>no server</strong> to send anything to.</span></li>
+        <li><span class="ic">✓</span><span>Your settings, the panel's position, and your battle record stay in the browser, <strong>on your device</strong>.</span></li>
+        <li><span class="ic">✓</span><span>The only requests it makes are for <strong>public Random Battle data</strong> and <strong>Pokémon sprite images</strong> — the pieces it needs to draw the panel.</span></li>
+        <li><span class="ic">✓</span><span>It reads the battle on the page and never plays for you: it sends no move and never touches the game's connection.</span></li>
+      </ul>
+    </div>
+    <p class="foot-note">The full detail is in the <a href="privacy.html">privacy policy</a>, which also ships inside the extension.</p>
+  </section>
 
   <footer>
-    <nav class="footer-links" aria-label="Project links">
-      <a href="https://github.com/NabilcodHu7360/randsight/releases/latest">Download</a>
-      <a href="https://github.com/NabilcodHu7360/randsight">Source</a>
-      <a href="https://docs.google.com/forms/d/e/1FAIpQLSeyRRSYmoq2r4uKXTN0RDQuHpkNOsz7wGqHoP0di9Fu6U2o_w/viewform?usp=pp_url&amp;entry.2040223249=Bug">Report a bug</a>
-      <a href="privacy.html">Privacy</a>
-    </nav>
-    <p class="credits">By Mohammad Nabil Islam. PolyForm Strict License 1.0.0. Damage calculation by
-      <a href="https://github.com/smogon/damage-calc">@smogon/calc</a>; set data from
-      <a href="https://github.com/pkmn/randbats">pkmn/randbats</a>; the shipped set tables are
-      generated with <a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a>'s
-      own team generator. Not affiliated with Smogon, Pokémon Showdown, or Nintendo/Game Freak.</p>
+    By Mohammad Nabil Islam. Damage calculation uses Smogon's own calculator; set data comes from the
+    public Random Battle tables and Pokémon Showdown's team generator. Not affiliated with Smogon,
+    Pokémon Showdown, Nintendo, The Pokémon Company, or Game Freak.
   </footer>
 
 </div>
+
+<script>
+(function(){
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* Reveal on scroll */
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target);
+      if(e.target.querySelector && e.target.querySelector('.leaders')) drawOne(e.target);
+      countUp(e.target); } });
+  }, {threshold:.22});
+  document.querySelectorAll('.reveal').forEach(function(el){ io.observe(el); });
+
+  /* Count-up on the accuracy numbers */
+  function countUp(scope){
+    scope.querySelectorAll('.n[data-to]').forEach(function(n){
+      if(n.dataset.done) return; n.dataset.done=1;
+      var to=+n.dataset.to; if(reduce||to===0){ n.textContent=to; return; }
+      var t0=null, dur=900;
+      requestAnimationFrame(function step(ts){ t0=t0||ts; var k=Math.min(1,(ts-t0)/dur);
+        n.textContent=Math.round(to*(1-Math.pow(1-k,3))); if(k<1) requestAnimationFrame(step); });
+    });
+  }
+
+  /* Leader lines: from each cue's badge to the matching dot on the frame edge,
+     with an arrowhead at the frame. Recomputed on resize. */
+  function drawOne(feat){
+    var svg=feat.querySelector('.leaders'); if(!svg) return;
+    var fb=feat.getBoundingClientRect(); if(fb.width<2) return;
+    var stacked=getComputedStyle(feat).gridTemplateColumns.split(' ').length<2;
+    svg.setAttribute('viewBox','0 0 '+fb.width+' '+fb.height);
+    svg.setAttribute('preserveAspectRatio','none');
+    svg.style.width=fb.width+'px'; svg.style.height=fb.height+'px';
+    if(stacked){ svg.innerHTML=''; return; }
+    var parts='';
+    feat.querySelectorAll('.dot').forEach(function(dot){
+      var cue=feat.querySelector('.cue[data-n="'+dot.dataset.n+'"]'); if(!cue) return;
+      var badge=cue.querySelector('b')||cue;
+      var d=dot.getBoundingClientRect(), b=badge.getBoundingClientRect();
+      var x2=d.left+d.width/2-fb.left, y2=d.top+d.height/2-fb.top;     // the dot on the screenshot
+      var dir=(b.left<d.left)?1:-1;                                   // text left of image -> point right
+      var x1=(dir>0?b.right:b.left)-fb.left + dir*4, y1=b.top+b.height/2-fb.top;
+      var mx=(x1+x2)/2;
+      var dpath='M '+x1+' '+y1+' C '+mx+' '+y1+' '+mx+' '+y2+' '+(x2-dir*8)+' '+y2;
+      var len=(Math.abs(x2-x1)+Math.abs(y2-y1))*1.3;
+      parts+='<path style="--len:'+len.toFixed(0)+'" d="'+dpath+'"/>';
+      var a=7; parts+='<path class="head" d="M '+x2+' '+y2+' L '+(x2-dir*a)+' '+(y2-a*0.7)+' L '+(x2-dir*a)+' '+(y2+a*0.7)+' Z"/>';
+    });
+    svg.innerHTML=parts;
+  }
+  function drawAll(){ document.querySelectorAll('.feat.in').forEach(drawOne); }
+  var rt; addEventListener('resize', function(){ clearTimeout(rt); rt=setTimeout(drawAll,120); });
+  addEventListener('load', function(){ drawAll(); setTimeout(drawAll,400); });
+  document.querySelectorAll('.frame img').forEach(function(im){ im.addEventListener('load', drawAll); });
+})();
+</script>
 </body>
 </html>
