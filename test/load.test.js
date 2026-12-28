@@ -159,12 +159,21 @@ function ok(cond, msg) {
       title: document.title,
       shots: [...document.images].filter(i => i.naturalWidth > 0).length,
       images: document.images.length,
+      srcs: [...document.images].map(i => i.getAttribute('src') || ''),
       ko: !!document.getElementById('ko'),
       // the specimen animates a reveal; after it settles the row must read "seen"
       revealed: document.querySelector('#reveal .pct')?.textContent
     }));
     ok(/Randsight/.test(g.title), `titled "${g.title}"`);
-    ok(g.shots === g.images && g.images === 3, `all ${g.images} screenshots loaded`);
+    // The fact is that every image the guide asks for arrives, not that there
+    // are three of them. Pinning the count failed the moment the guide grew a
+    // section, which is a documentation change the suite has no business
+    // blocking -- while a broken src, the thing worth catching, would have
+    // passed any day the count stayed right.
+    ok(g.images > 0 && g.shots === g.images,
+      `every image in the guide loads (${g.shots} of ${g.images})`);
+    ok(g.srcs.every(u => !/^https?:/.test(u)),
+      'and every one of them ships in the package');
     ok(g.ko, 'the KO glossary is present');
     ok(g.revealed === 'seen', `the opening specimen resolves to a reveal (${g.revealed})`);
     await gpage.close();

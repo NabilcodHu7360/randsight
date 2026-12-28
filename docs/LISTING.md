@@ -49,6 +49,18 @@ You can't know. But you can know the odds — and they are not the odds they wer
 
 Randsight watches your battle and keeps a running estimate of what the opposing team is holding. Every move they use, every item that gives itself away, every Tera type spent narrows it. By the time the decision matters, you are usually not guessing.
 
+NEW IN 1.8
+
+COMPARE. The Switch tab now opens with your active against theirs: all six stats mirrored down the middle, both type lines, and the item and ability each side could be holding — each with a line saying what it actually does to you, because "no status move will land on it at all" is more use mid-turn than the words Good as Gold. Three lines settle the rest: what to hit them with, what to watch out for, and what will not work.
+
+AFTER THE BATTLE. When the game ends the panel turns into a record of it — who you played, how many turns, how many each side had left, what it did to both ratings, and a link to the replay — over your last fifty battles. Kept on your machine.
+
+RESULTS READ CORRECTLY. Losses and forfeits used to be reported as ties. They aren't any more.
+
+SEVEN THEMES, named after the materials they look like: Adaptive, Obsidian, Titanium, Cinder, Anodize, Acrylate and Vellum.
+
+A MEASURED ACCURACY FIGURE, below, instead of an adjective.
+
 WHY IT ISN'T A LOOKUP TABLE
 
 Random Battles don't roll moves independently. The generator picks a role first, draws moves to fit that role, and then chooses an item based on the moves it landed on. So what you have already seen genuinely changes what is still possible. A Great Tusk that has shown Rapid Spin is a different Pokémon from one that has shown Bulk Up — different remaining moves, and different item odds too.
@@ -65,9 +77,21 @@ DAMAGE — do I survive, and do I kill?
 
 The current matchup in both directions, opening with the answer in plain words: "You survive — worst is Headlong Rush at 64%, about 2 hits." Their moves are ranked by threat, not raw damage: how hard it hits, discounted by how likely they are to actually have it. A normal calculator can't rank a move it doesn't know about yet. And the numbers are computed across their whole item and ability distribution rather than one hopeful guess. Immunities are shown, not quietly skipped.
 
-SWITCH — who can come in?
+SWITCH — who wins this, and who can come in?
 
-Your six, ranked by how much HP is left standing after the worst hit they can realistically land, with a mark for who outspeeds. It leads with the answer. If nothing on your bench survives, it says so instead of recommending a Pokémon that dies.
+It opens with the comparison: your active and theirs side by side, six mirrored stat bars, both type lines, a Tera type the moment it is revealed, and the kit each side could be holding. Press any of your six in the picker to line it up against their active without switching it in.
+
+Below that, your six ranked by how much HP is left standing after the worst hit they can realistically land, with a mark for who outspeeds. It leads with the answer. If nothing on your bench survives, it says so instead of recommending a Pokémon that dies.
+
+HOW ACCURATE IT IS
+
+Measured, not asserted. Against the method every other randbats tool uses, on 15,000 Pokémon held out of the training data: Randsight names the item they are holding 88 times out of 100 where that method gets 84.7, and it is sharper on the last unknown move. Its probabilities never add up to more than one set; the other method's do on 23 Pokémon in 100.
+
+The damage numbers are checked a second way, against Pokémon Showdown's own engine rather than against the calculator they are built on — agreeing with that would prove nothing. Over 581 cases with real items, abilities and stat stages on both sides, the engine's damage falls inside the predicted range 96 times out of 100, and the range is too low on 1. The cases that still miss are written up on the site rather than rounded away.
+
+THEMES
+
+Seven, named after the materials they look like: Adaptive, Obsidian, Titanium, Cinder, Anodize, Acrylate and Vellum. Adaptive follows Showdown itself, so if you run the site light the panel goes light with it. The half-moon button in the panel header cycles them.
 
 IT READS THE BATTLE, NOT JUST THE DATA
 
@@ -96,6 +120,8 @@ PRIVACY
 No user data is sent to the developer. There is no account, analytics, telemetry, advertising, or developer-operated server. Battle information is processed locally to provide the features shown in the panel.
 
 Two kinds of request leave your browser: the public set-data files from pkmn/randbats, and Pokémon sprites from Showdown's own sprite server. The storage permission remembers panel settings, caches public set data, and keeps the local counter and preferences for an occasional, dismissible feedback request. The full policy is linked below and also ships inside the extension.
+
+If something looks wrong, the panel and the toolbar popup link a short Google Form. They open a page and nothing else: the extension never submits anything on its own, and the form asks for the version and the battle format — pre-filled — because that is what makes a set-data bug reproducible. No account, no sign-in.
 
 Open source under the MIT licence, and the damage calculator is Smogon's own, included unmodified so you can read it. Not affiliated with Smogon, Pokémon Showdown, or Nintendo/Game Freak.
 ```
@@ -200,13 +226,26 @@ Certifications to tick:
 
 ## Screenshots
 
-`docs/store/` — `1-sets.png`, `2-damage.png`, `3-switch.png`, three at 1280×800.
-Generated by `npm run shots`, so they track the shipping build rather than
-drifting away from it the way the old hand-taken ones did.
+Five 1280x800 images, which is the maximum the store takes. Order matters: the
+first is also the search-results thumbnail, and the panel's own text is
+illegible at that size, so each headline carries the slide.
 
-Each already carries its own headline in the image, so the store's caption field
-can be left empty. The uncaptioned crops in `docs/site/` are for the landing
-page, which writes its own captions — don't upload those here.
+| # | File | Carries |
+|---|---|---|
+| 1 | `store/1-sets.png` | What it does. Leads because a stranger meets this one first |
+| 2 | `store/2-compare.png` | The comparison, the strongest single screen |
+| 3 | `store/3-proof.png` | The numbers. No screenshot: nothing in a picture of the panel answers "why this and not the two already in the store" |
+| 4 | `store/4-damage.png` | Real damage, both directions |
+| 5 | `store/5-record-and-themes.png` | The post-battle record and the seven themes |
+
+Captions carry no hyphen or dash, are one paragraph each, and are written in
+the first person. Three slides mark a feature with a thin red circle.
+
+**Keep in mind when regenerating:** the Pokémon icons in these shots are not
+the ones a player sees. Each slot prefers an offset into Showdown's
+`pokemonicons-sheet.png`, which is served from their CDN and is in no
+repository, so the capture falls back to a single substitute sprite source.
+In production the real sheet loads.
 
 ---
 
