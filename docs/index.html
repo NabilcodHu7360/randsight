@@ -118,12 +118,20 @@ footer{border-top:1px solid var(--hair);margin-top:72px;padding-top:24px;
       <figcaption>Every opposing Pokémon, with what's still uncertain about it.</figcaption>
     </figure>
     <figure>
-      <a href="site/2-damage.png"><img src="site/2-damage.png" alt="The Damage tab: a doubles pairing picker, a speed verdict, and damage in both directions."></a>
+      <a href="site/2-damage.png"><img src="site/2-damage.png" alt="The Damage tab: a speed verdict, and damage in both directions with KO counts."></a>
       <figcaption>Both directions of the matchup, and who moves first.</figcaption>
     </figure>
     <figure>
-      <a href="site/3-switch.png"><img src="site/3-switch.png" alt="The Switch tab: each team member with the worst hit it would take and whether it survives."></a>
+      <a href="site/3-compare.png"><img src="site/3-compare.png" alt="The Switch tab's comparison: six mirrored stat bars, both type lines, item and ability for each side, and three effectiveness rows."></a>
+      <figcaption>The active matchup side by side, down to what their item does to you.</figcaption>
+    </figure>
+    <figure>
+      <a href="site/4-switch.png"><img src="site/4-switch.png" alt="The Switch tab's ranking: each team member with the worst hit it would take and whether it survives."></a>
       <figcaption>Who to bring in, ranked by what survives.</figcaption>
+    </figure>
+    <figure>
+      <a href="site/5-history.png"><img src="site/5-history.png" alt="The panel after a battle: result, opponent, turns, rating change, replay link, and earlier battles."></a>
+      <figcaption>After the game: the result, your rating, and the replay.</figcaption>
     </figure>
   </div>
 
@@ -156,6 +164,36 @@ footer{border-top:1px solid var(--hair);margin-top:72px;padding-top:24px;
     </div>
   </div>
 
+  <h2>How accurate the damage numbers are</h2>
+  <p class="sub">Checked against Showdown's own engine rather than against the calculator
+    Randsight uses — agreeing with the thing you are built on proves nothing.</p>
+
+  <p>Every case is a real species with a real item, ability and stat stages on both sides,
+    run through the simulator, and the number the panel shows is compared with what
+    <code>battle.actions.getDamage</code> actually returns. Over 581 scored cases, 562 of
+    them with stat stages:</p>
+
+  <div class="grid">
+    <div class="card">
+      <h3>Inside the range</h3>
+      <p>The engine's damage falls inside the predicted range <span class="num">96.2%</span>
+        of the time.</p>
+    </div>
+    <div class="card">
+      <h3>With stats raised or dropped</h3>
+      <p><span class="num">96.1%</span> — boosts on either end do not degrade it.</p>
+    </div>
+    <div class="card">
+      <h3>Under-stated</h3>
+      <p><span class="num">1.0%</span>. This is the direction that matters: too low tells
+        you something survives when it does not.</p>
+    </div>
+  </div>
+
+  <p class="sub">The remainder is known and written down rather than rounded away: Sheer
+    Force, whose multiplier the direct engine call does not run but a real battle does, and
+    Fickle Beam, which randomly doubles and which the panel does not show.</p>
+
   <h2>Install</h2>
   <p class="sub">Download the latest release and load it in Chrome in about a minute.</p>
   <ol class="steps">
@@ -173,11 +211,19 @@ footer{border-top:1px solid var(--hair);margin-top:72px;padding-top:24px;
     are described in the
     <a href="privacy.html">privacy policy</a>.</p>
 
+  <h2>Found something wrong</h2>
+  <p class="sub">A short form. No account, no sign-in, and nothing is collected from the
+    panel except the version and the battle format you were in.</p>
+  <div class="cta">
+    <a class="btn btn-1" href="https://docs.google.com/forms/d/e/1FAIpQLSeyRRSYmoq2r4uKXTN0RDQuHpkNOsz7wGqHoP0di9Fu6U2o_w/viewform?usp=pp_url&amp;entry.2040223249=Bug">Report a bug</a>
+    <a class="btn" href="https://docs.google.com/forms/d/e/1FAIpQLSeyRRSYmoq2r4uKXTN0RDQuHpkNOsz7wGqHoP0di9Fu6U2o_w/viewform?usp=pp_url&amp;entry.2040223249=Feature%20request">Suggest a feature</a>
+  </div>
+
   <footer>
     <nav class="footer-links" aria-label="Project links">
       <a href="https://github.com/NabilcodHu7360/randsight/releases/latest">Download</a>
       <a href="https://github.com/NabilcodHu7360/randsight">Source</a>
-      <a href="https://github.com/NabilcodHu7360/randsight/issues">Support</a>
+      <a href="https://docs.google.com/forms/d/e/1FAIpQLSeyRRSYmoq2r4uKXTN0RDQuHpkNOsz7wGqHoP0di9Fu6U2o_w/viewform?usp=pp_url&amp;entry.2040223249=Bug">Report a bug</a>
       <a href="privacy.html">Privacy</a>
     </nav>
     <p class="credits">By Mohammad Nabil Islam. MIT licensed. Damage calculation by
