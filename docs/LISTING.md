@@ -43,87 +43,25 @@ A Random Battle overlay that keeps a running estimate of the opposing team, with
 ## Detailed description
 
 ```
-You are nine turns into a Random Battle, looking at a Gholdengo, and the game comes down to one question: does it have Focus Blast?
+Know what the other team is holding before it costs you the game.
 
-You can't know. But you can know the odds — and they are not the odds they were on turn one.
+Randsight reads your Random Battle and keeps a live estimate of the opponent's sets. Every move, item and Tera they reveal narrows it, so by the time a decision matters you are not guessing.
 
-Randsight watches your battle and keeps a running estimate of what the opposing team is holding. Every move they use, every item that gives itself away, every Tera type spent narrows it. By the time the decision matters, you are usually not guessing.
+It is not a lookup table. Random Battles pick a role, draw moves to fit it, then choose an item from those moves, so what you have already seen changes what is still possible. Randsight models that. The tool everyone else uses shows the same percentages every game. These answer yours.
 
-NEW IN 1.8
+SETS. Every move they could still have, with real odds. Seen moves lock in; the rest carry probabilities that move as the battle does.
 
-COMPARE. The Switch tab now opens with your active against theirs: all six stats mirrored down the middle, both type lines, and the item and ability each side could be holding — each with a line saying what it actually does to you, because "no status move will land on it at all" is more use mid-turn than the words Good as Gold. Three lines settle the rest: what to hit them with, what to watch out for, and what will not work.
+DAMAGE. Do I survive, and do I kill? Both directions, weighted across every item and ability they might be holding, and who moves first.
 
-AFTER THE BATTLE. When the game ends the panel turns into a record of it — who you played, how many turns, how many each side had left, what it did to both ratings, and a link to the replay — over your last fifty battles. Kept on your machine.
+SWITCH. Your active against theirs, six stats side by side, with three lines that settle it: hit them with, watch out for, will not work. Below it, your whole bench ranked by what survives.
 
-RESULTS READ CORRECTLY. Losses and forfeits used to be reported as ties. They aren't any more.
+AFTER THE BATTLE. The panel becomes your record: opponent, turns, rating change, replay link, your last fifty games. Kept on your machine.
 
-SEVEN THEMES, named after the materials they look like: Adaptive, Obsidian, Titanium, Cinder, Anodize, Acrylate and Vellum.
+NEW IN 1.8: the side-by-side compare, the post-battle record, seven themes, and correct results (losses and forfeits are no longer called ties).
 
-A MEASURED ACCURACY FIGURE, below, instead of an adjective.
+Measured, not claimed. It names their item 88 times in 100 where the standard method gets 84.7, and its damage lands inside Showdown's own engine 96 times in 100.
 
-WHY IT ISN'T A LOOKUP TABLE
-
-Random Battles don't roll moves independently. The generator picks a role first, draws moves to fit that role, and then chooses an item based on the moves it landed on. So what you have already seen genuinely changes what is still possible. A Great Tusk that has shown Rapid Spin is a different Pokémon from one that has shown Bulk Up — different remaining moves, and different item odds too.
-
-Tools that show the same static percentages every game can't tell those two apart. Randsight models the relationship, so the numbers answer your battle instead of describing the average one.
-
-THREE TABS, THREE QUESTIONS
-
-SETS — what can they still be carrying?
-
-One card per opposing Pokémon: the odds on each move slot you haven't seen, the role, the item, the ability, the Tera type, and their speed at their actual level. Anything that has stopped being a question collapses to a single line, so what's on screen is only what's still undecided. Hover anything to find out what it does.
-
-DAMAGE — do I survive, and do I kill?
-
-The current matchup in both directions, opening with the answer in plain words: "You survive — worst is Headlong Rush at 64%, about 2 hits." Their moves are ranked by threat, not raw damage: how hard it hits, discounted by how likely they are to actually have it. A normal calculator can't rank a move it doesn't know about yet. And the numbers are computed across their whole item and ability distribution rather than one hopeful guess. Immunities are shown, not quietly skipped.
-
-SWITCH — who wins this, and who can come in?
-
-It opens with the comparison: your active and theirs side by side, six mirrored stat bars, both type lines, a Tera type the moment it is revealed, and the kit each side could be holding. Press any of your six in the picker to line it up against their active without switching it in.
-
-Below that, your six ranked by how much HP is left standing after the worst hit they can realistically land, with a mark for who outspeeds. It leads with the answer. If nothing on your bench survives, it says so instead of recommending a Pokémon that dies.
-
-HOW ACCURATE IT IS
-
-Measured, not asserted. Against the method every other randbats tool uses, on 15,000 Pokémon held out of the training data: Randsight names the item they are holding 88 times out of 100 where that method gets 84.7, and it is sharper on the last unknown move. Its probabilities never add up to more than one set; the other method's do on 23 Pokémon in 100.
-
-The damage numbers are checked a second way, against Pokémon Showdown's own engine rather than against the calculator they are built on — agreeing with that would prove nothing. Over 581 cases with real items, abilities and stat stages on both sides, the engine's damage falls inside the predicted range 96 times out of 100, and the range is too low on 1. The cases that still miss are written up on the site rather than rounded away.
-
-THEMES
-
-Seven, named after the materials they look like: Adaptive, Obsidian, Titanium, Cinder, Anodize, Acrylate and Vellum. Adaptive follows Showdown itself, so if you run the site light the panel goes light with it. The half-moon button in the panel header cycles them.
-
-IT READS THE BATTLE, NOT JUST THE DATA
-
-Three things no set file can tell you, taken straight from what happened:
-
-Terastallization is once per side. After they use it, Randsight stops offering Tera types for the rest of their team.
-
-A Choice item locks them into the move they just used — so the panel stops pretending the others are live this turn.
-
-A move used to its last PP cannot happen again.
-
-WHAT IT WON'T DO
-
-It won't tell you it knows. Uncertainty stays visible: a 34% is drawn as a 34%, not rounded up into a recommendation. Where a number depends on something unrevealed, it says which assumption it made.
-
-It doesn't play for you. There is no auto-anything — it reads the page, it never sends a move, and it never touches the socket.
-
-Doubles damage doesn't yet model spread-move targeting or redirection, and the panel tells you so rather than quietly being wrong.
-
-FORMATS
-
-All fourteen Random Battle formats with published prediction data: gen 1 through gen 9 singles, gen 9 doubles, Champions doubles, Baby, BDSP, and Let's Go. Blitz and unrated lobbies work too. Multi and Free-For-All fall back to the closest format and are labelled as approximate rather than presented as exact.
-
-PRIVACY
-
-No user data is sent to the developer. There is no account, analytics, telemetry, advertising, or developer-operated server. Battle information is processed locally to provide the features shown in the panel.
-
-Two kinds of request leave your browser: the public set-data files from pkmn/randbats, and Pokémon sprites from Showdown's own sprite server. The storage permission remembers panel settings, caches public set data, and keeps the local counter and preferences for an occasional, dismissible feedback request. The full policy is linked below and also ships inside the extension.
-
-If something looks wrong, the panel and the toolbar popup link a short Google Form. They open a page and nothing else: the extension never submits anything on its own, and the form asks for the version and the battle format — pre-filled — because that is what makes a set-data bug reproducible. No account, no sign-in.
-
-Open source under the MIT licence, and the damage calculator is Smogon's own, included unmodified so you can read it. Not affiliated with Smogon, Pokémon Showdown, or Nintendo/Game Freak.
+All fourteen Random Battle formats, gen 1 through 9. No account, no telemetry, no ads, no server. Nothing about your battle leaves your machine.
 ```
 
 ---
