@@ -419,7 +419,19 @@
     vm.teraTypes = pred.teraTypes;
     vm.notes = pred.notes.slice();
 
-    if (p.itemLost && p.item) vm.notes.push(p.item + ' already used or removed.');
+    /* A knocked-off or consumed item is not an UNKNOWN item.
+       obs.item was set to null, which the engine reads as "we have not seen
+       it" and answers with the full prior -- so after Knock Off removed the
+       Heavy-Duty Boots, Damage went on weighing Boots, Leftovers and the rest
+       as live possibilities for a Pokemon holding nothing. The Sets card said
+       it had been removed in the same breath.
+
+       An empty list is the right shape: posteriorVariants() turns it into a
+       single no-item variant, which is the certainty we actually have. */
+    if (p.itemLost) {
+      vm.items = [];
+      if (p.item) vm.notes.push(p.item + ' already used or removed.');
+    }
 
     // ---- evidence the battle gives away that the set data cannot ----------
     // A side may Terastallize once. Once it has, every OTHER Pokemon on that
@@ -900,14 +912,16 @@
         mine: {
           species: meE.shown, level: meE.level,
           stats: globalThis.RSDamage.statsOf(gen, meE.asSpecies, meE.level,
-            meE.transformed ? null : myA.stats, myA.maxhp),
+            meE.transformed ? null : myA.stats, myA.maxhp,
+            (myA.raw && myA.raw.boosts) || myA.boosts),
           types: meE.types, tera: meE.tera, transformed: meE.transformed,
           items: myItem, abilities: myAbil
         },
         theirs: themE ? {
           species: themE.shown, level: themE.level,
           stats: globalThis.RSDamage.statsOf(gen, themE.asSpecies, themE.level, null,
-            themE.transformed ? foeA.maxhp : null),
+            themE.transformed ? foeA.maxhp : null,
+            (foeA.raw && foeA.raw.boosts) || foeA.boosts),
           types: themE.types, tera: themE.tera, transformed: themE.transformed,
           items: foeA.items || [], abilities: foeA.abilities || [],
           // Not on the field: shown for reference, not as a live matchup.

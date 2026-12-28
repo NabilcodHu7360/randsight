@@ -187,20 +187,44 @@
   /* Computed stats at the level this Pokemon is actually at. The server gives
      us our own exactly; theirs are reconstructed from the Random Battle default
      spread, which is what every other number in the panel already assumes. */
-  function statsOf(gen, species, level, known, maxHP) {
+  /** The in-battle multiplier for a stat stage. HP never has one. */
+  function stageMul(stage) {
+    var n = Math.max(-6, Math.min(6, stage || 0));
+    return n >= 0 ? (2 + n) / 2 : 2 / (2 - n);
+  }
+
+  function statsOf(gen, species, level, known, maxHP, boosts) {
     gen = genOf(gen) || gen;
     var built = null;
     try {
       var p = makePokemon(gen, { species: species, level: level || 100 });
       built = p.rawStats || p.stats || null;
     } catch (e) { built = null; }
-    if (!known || typeof known.spe !== 'number') return built;
+    if (!known || typeof known.spe !== 'number') return applyBoosts(built, boosts);
     // The server sends the five battle stats and carries HP separately as
     // maxhp, so a straight copy of `known` has no hp at all and the row read
     // zero. Take HP from maxhp when we have it, else from the reconstruction.
     var out = { atk: known.atk, def: known.def, spa: known.spa, spd: known.spd, spe: known.spe };
     out.hp = (typeof known.hp === 'number' && known.hp) ||
       (typeof maxHP === 'number' && maxHP) || (built && built.hp) || 0;
+    return applyBoosts(out, boosts);
+  }
+
+  /* Stat stages, applied to the figures the comparison shows.
+     The speed line already accounted for them and the stat rows did not, so a
+     Rayquaza that had used Dragon Dance twice read 179 in one part of the
+     panel and 358 in another. Two numbers for one stat is worse than either
+     being wrong on its own: it tells the reader the panel does not know. */
+  function applyBoosts(stats, boosts) {
+    if (!stats || !boosts) return stats;
+    var out = { hp: stats.hp };               // HP has no stage
+    ['atk', 'def', 'spa', 'spd', 'spe'].forEach(function (k) {
+      var v = stats[k] || 0;
+      out[k] = boosts[k] ? Math.floor(v * stageMul(boosts[k])) : v;
+    });
+    out.boosted = ['atk', 'def', 'spa', 'spd', 'spe'].some(function (k) {
+      return !!boosts[k];
+    });
     return out;
   }
 
@@ -798,6 +822,7 @@
     movePriority: movePriority,
     defensiveProfile: defensiveProfile,
     statsOf: statsOf,
+    applyBoosts: applyBoosts,
     typesOf: typesOf,
     bestPriorityMove: bestPriorityMove,
     makePokemon: makePokemon,

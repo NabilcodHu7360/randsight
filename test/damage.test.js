@@ -543,6 +543,46 @@ async function load(page, qs) {
       'and so is a single-hit move');
   }
 
+  console.log('\n[15] A removed item is not an unknown item, and stages count');
+  {
+    /* Knock Off set obs.item to null, which the engine reads as "not seen
+       yet" and answers with the full prior -- so Damage went on weighing
+       Boots, Leftovers and the rest for a Pokemon holding nothing, while the
+       Sets card said in the same breath that the item had been removed. */
+    const gone = await page.evaluate(() => {
+      const D = window.RSDamage;
+      const held = [{ name: 'Heavy-Duty Boots', prob: 0.5 },
+                    { name: 'Leftovers', prob: 0.3 }, { name: 'Life Orb', prob: 0.2 }];
+      return {
+        before: D.itemVariants(held).map(v => v.name || null),
+        after: D.itemVariants([]).map(v => v.name || null)
+      };
+    });
+    ok(gone.before.length === 3 && gone.after.length === 1 && gone.after[0] === null,
+      'an emptied item list collapses to one no-item variant rather than the prior ' +
+      '(' + gone.before.length + ' possibilities -> ' + gone.after.length + ')');
+
+    /* The speed line applied stat stages and the comparison's stat rows did
+       not, so a Rayquaza that had danced twice read 179 in one part of the
+       panel and 358 in another. Two numbers for one stat is worse than either
+       being wrong alone: it says the panel does not know. */
+    const st = await page.evaluate(() => {
+      const D = window.RSDamage, g = window.RSCalcLib.Generations.get(9);
+      const at = b => D.statsOf(g, 'Rayquaza', 80, null, null, b);
+      return { base: at(null), up1: at({ atk: 1, spe: 1 }), up2: at({ atk: 2, spe: 2 }),
+               down: at({ atk: -1 }) };
+    });
+    ok(st.up1.atk === Math.floor(st.base.atk * 1.5) &&
+       st.up2.atk === Math.floor(st.base.atk * 2) &&
+       st.down.atk === Math.floor(st.base.atk * 2 / 3),
+      'stat stages reach the comparison: ' + st.base.atk + ' Atk -> ' + st.up1.atk +
+      ' at +1, ' + st.up2.atk + ' at +2, ' + st.down.atk + ' at -1');
+    ok(st.up1.hp === st.base.hp,
+      'and HP is left alone, because HP has no stage');
+    ok(st.up1.spe === Math.floor(st.base.spe * 1.5) && st.down.spe === st.base.spe,
+      'a stage moves only the stat it belongs to');
+  }
+
   await browser.close();
   server.close();
   console.log('\n' + (failures ? `${failures} FAILURE(S)` : 'all checks passed'));
